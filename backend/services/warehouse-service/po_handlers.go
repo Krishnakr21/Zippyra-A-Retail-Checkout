@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
@@ -22,7 +23,7 @@ func NewPOHandler(repo Repository) *POHandler {
 
 func (h *POHandler) CreatePOHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value("user_claims").(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
 
 	var req CreatePORequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

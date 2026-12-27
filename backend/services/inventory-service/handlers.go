@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
@@ -14,15 +15,15 @@ import (
 )
 
 type InventoryHandler struct {
-	repo     Repository
-	engine   *MovementEngine
+	repo        Repository
+	engine      *MovementEngine
 	redisClient *redis.Client
 }
 
 func NewInventoryHandler(repo Repository, engine *MovementEngine, redisClient *redis.Client) *InventoryHandler {
 	return &InventoryHandler{
-		repo:     repo,
-		engine:   engine,
+		repo:        repo,
+		engine:      engine,
 		redisClient: redisClient,
 	}
 }
@@ -109,8 +110,8 @@ func (h *InventoryHandler) GetLowStockHandler(w http.ResponseWriter, r *http.Req
 
 func (h *InventoryHandler) AdjustStockHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value("user_claims").(*jwt.SessionClaims)
-	
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
+
 	var req AdjustStockRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, "Invalid json body", nil)
@@ -174,7 +175,7 @@ func (h *InventoryHandler) AdjustStockHandler(w http.ResponseWriter, r *http.Req
 
 func (h *InventoryHandler) StockCountHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value("user_claims").(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
 
 	var req StockCountRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -209,7 +210,7 @@ func (h *InventoryHandler) StockCountHandler(w http.ResponseWriter, r *http.Requ
 	now := time.Now()
 
 	for _, entry := range req.Entries {
-		sl, err := h.repo.GetStockLevel(ctx, entry.Barcode, req.StoreID) // Note: order in query
+		sl, _ := h.repo.GetStockLevel(ctx, entry.Barcode, req.StoreID) // Note: order in query
 		expectedQty := int64(0)
 		if sl == nil {
 			// Query directly in tx if needed
@@ -306,10 +307,10 @@ func (h *InventoryHandler) GetShrinkageReportHandler(w http.ResponseWriter, r *h
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"store_id":                 storeID,
-		"date_from":                dateFrom,
-		"date_to":                  dateTo,
+		"store_id":                  storeID,
+		"date_from":                 dateFrom,
+		"date_to":                   dateTo,
 		"overall_shrinkage_percent": overallPercent,
-		"daily_records":            report,
+		"daily_records":             report,
 	})
 }

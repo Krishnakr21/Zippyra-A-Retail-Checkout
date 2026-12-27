@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/zippyra/backend/shared/logger"
 	"net/http"
 	"os"
 	"strconv"
@@ -16,16 +17,17 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/redis/go-redis/v9"
 	"github.com/zippyra/backend/shared/audit"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
 type DeviceHandler struct {
-	repo      Repository
-	iot       IoTProvider
+	repo        Repository
+	iot         IoTProvider
 	redisClient *redis.Client
-	auditPub  *audit.Publisher
-	jwtSecret string
+	auditPub    *audit.Publisher
+	jwtSecret   string
 }
 
 func NewDeviceHandler(repo Repository, iot IoTProvider, redisClient *redis.Client, auditPub *audit.Publisher) *DeviceHandler {
@@ -43,12 +45,12 @@ func NewDeviceHandler(repo Repository, iot IoTProvider, redisClient *redis.Clien
 }
 
 func (h *DeviceHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
@@ -130,7 +132,7 @@ func (h *DeviceHandler) HandleProvisionDevice(w http.ResponseWriter, r *http.Req
 	}
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       claims.AdminID,
 			ActionType:    "device.provisioned",
 			TargetType:    "device",
@@ -138,7 +140,9 @@ func (h *DeviceHandler) HandleProvisionDevice(w http.ResponseWriter, r *http.Req
 			SourceService: "device-mgmt-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"store_id": req.StoreID, "device_type": req.DeviceType, "label": req.Label},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -221,7 +225,7 @@ func (h *DeviceHandler) HandleDecommissionDevice(w http.ResponseWriter, r *http.
 	}
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       claims.AdminID,
 			ActionType:    "device.decommissioned",
 			TargetType:    "device",
@@ -229,7 +233,9 @@ func (h *DeviceHandler) HandleDecommissionDevice(w http.ResponseWriter, r *http.
 			SourceService: "device-mgmt-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"store_id": device.StoreID, "iot_thing_name": device.IoTThingName},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -468,4 +474,3 @@ func (h *DeviceHandler) HandlePairDevice(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusOK)
 	w.Write(payloadBytes)
 }
-

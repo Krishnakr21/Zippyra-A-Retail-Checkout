@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -32,7 +33,7 @@ func TestCreateAdmin_BySuperAdmin_Success(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("POST", "/v1/admin-auth/admin/users", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", superAdminClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, superAdminClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleCreateAdmin(w, req)
@@ -69,7 +70,7 @@ func TestDeleteAdmin_SelfDeactivation_Returns400CannotDeactivateSelf(t *testing.
 	}
 
 	req := httptest.NewRequest("DELETE", "/v1/admin-auth/admin/users/"+superAdmin.ID, nil)
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", superAdminClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, superAdminClaims))
 	req = mux.SetURLVars(req, map[string]string{"id": superAdmin.ID})
 	w := httptest.NewRecorder()
 

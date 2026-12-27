@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -19,12 +20,12 @@ type DashboardHandler struct {
 	storeServiceURL      string
 	adminStoreServiceURL string
 	inventoryServiceURL  string
-	orderServiceURL     string
-	warehouseServiceURL string
-	transferServiceURL  string
-	catalogServiceURL   string
-	analyticsServiceURL string
-	httpClient          *http.Client
+	orderServiceURL      string
+	warehouseServiceURL  string
+	transferServiceURL   string
+	catalogServiceURL    string
+	analyticsServiceURL  string
+	httpClient           *http.Client
 }
 
 func NewDashboardHandler() *DashboardHandler {
@@ -65,22 +66,22 @@ func NewDashboardHandler() *DashboardHandler {
 		storeServiceURL:      storeURL,
 		adminStoreServiceURL: adminStoreURL,
 		inventoryServiceURL:  inventoryURL,
-		orderServiceURL:     orderURL,
-		warehouseServiceURL: warehouseURL,
-		transferServiceURL:  transferURL,
-		catalogServiceURL:   catalogURL,
-		analyticsServiceURL: analyticsURL,
-		httpClient:          &http.Client{Timeout: 5 * time.Second},
+		orderServiceURL:      orderURL,
+		warehouseServiceURL:  warehouseURL,
+		transferServiceURL:   transferURL,
+		catalogServiceURL:    catalogURL,
+		analyticsServiceURL:  analyticsURL,
+		httpClient:           &http.Client{Timeout: 5 * time.Second},
 	}
 }
 
 func (h *DashboardHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
@@ -209,12 +210,12 @@ func (h *DashboardHandler) HandleDashboard(w http.ResponseWriter, r *http.Reques
 	}
 
 	resp := map[string]interface{}{
-		"total_stores":               totalStores,
-		"active_stores":              activeStoresCount,
+		"total_stores":                totalStores,
+		"active_stores":               activeStoresCount,
 		"stores_with_low_stock_count": storesWithLowStockCount,
-		"total_low_stock_items":      totalLowStockItems,
-		"degraded_stores":            degradedStores,
-		"as_of":                      time.Now().UTC(),
+		"total_low_stock_items":       totalLowStockItems,
+		"degraded_stores":             degradedStores,
+		"as_of":                       time.Now().UTC(),
 	}
 
 	if !analyticsUnavailable {

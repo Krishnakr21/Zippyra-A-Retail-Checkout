@@ -39,13 +39,6 @@ func (r *PostgresRepository) IsSQLite() bool {
 	return r.isSQLite
 }
 
-func (r *PostgresRepository) lockClause() string {
-	if r.isSQLite {
-		return ""
-	}
-	return " FOR UPDATE"
-}
-
 func (r *PostgresRepository) GetStockLevel(ctx context.Context, storeID, barcode string) (*StockLevel, error) {
 	query := `
 		SELECT store_id, barcode, on_hand_qty, reorder_point, reorder_qty, low_stock_alerted, updated_at

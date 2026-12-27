@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -20,12 +21,12 @@ func NewAnalyticsHandler(repo Repository) *AnalyticsHandler {
 }
 
 func (h *AnalyticsHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}

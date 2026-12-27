@@ -46,7 +46,11 @@ func main() {
 
 	consumerCtx, consumerCancel := context.WithCancel(context.Background())
 	defer consumerCancel()
-	go kafkaConsumer.Start(consumerCtx)
+	go func() {
+		if err := kafkaConsumer.Start(consumerCtx); err != nil {
+			logger.Error("kafka consumer stopped: %v", err)
+		}
+	}()
 
 	qcBaseURL := os.Getenv("QC_SERVICE_URL")
 	if qcBaseURL == "" {

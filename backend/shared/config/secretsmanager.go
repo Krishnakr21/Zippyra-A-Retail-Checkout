@@ -77,6 +77,7 @@ func StartSecretsManagerHotReload(ctx context.Context, env, service, region stri
 	}
 
 	ticker := time.NewTicker(time.Duration(pollIntervalMinutes) * time.Minute)
+	// #nosec G118 -- background work must outlive the request that started it
 	go func() {
 		for {
 			select {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -15,13 +16,13 @@ func RequireStepUp(maxAge time.Duration) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var claims *jwt.Claims
 
-			if val := r.Context().Value("user_claims"); val != nil {
+			if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 				if c, ok := val.(*jwt.Claims); ok {
 					claims = c
 				}
 			}
 			if claims == nil {
-				if val := r.Context().Value("claims"); val != nil {
+				if val := r.Context().Value(ctxkeys.Claims); val != nil {
 					if c, ok := val.(*jwt.Claims); ok {
 						claims = c
 					}
@@ -44,7 +45,7 @@ func RequireStepUp(maxAge time.Duration) func(http.Handler) http.Handler {
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), "step_up_verified", true)
+			ctx := context.WithValue(r.Context(), ctxkeys.StepUpVerified, true)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

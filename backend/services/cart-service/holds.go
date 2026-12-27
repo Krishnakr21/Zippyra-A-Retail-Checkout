@@ -21,7 +21,6 @@ type HoldManager interface {
 
 type RedisHoldManager struct {
 	rdb              redis.Cmdable
-	reserveLuaSha    string
 	reserveLuaScript *redis.Script
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -19,7 +20,7 @@ func TestUpdateName_Success(t *testing.T) {
 	defer os.Unsetenv("JWT_SECRET")
 
 	repo := NewMemoryRepository()
-	user, err := repo.CreateUserWithPhone(nil, "+919876543210")
+	user, err := repo.CreateUserWithPhone(context.Background(), "+919876543210")
 	assert.NoError(t, err)
 
 	handler := NewAuthHandler(repo, nil, nil)
@@ -52,7 +53,7 @@ func TestUpdateName_ValidationError_EmptyName(t *testing.T) {
 	defer os.Unsetenv("JWT_SECRET")
 
 	repo := NewMemoryRepository()
-	user, _ := repo.CreateUserWithPhone(nil, "+919876543211")
+	user, _ := repo.CreateUserWithPhone(context.Background(), "+919876543211")
 
 	handler := NewAuthHandler(repo, nil, nil)
 	router := SetupRoutes(handler)

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -18,9 +19,9 @@ func NewReviewHandler(repo Repository) *ReviewHandler {
 }
 
 func (h *ReviewHandler) verifySystemJWT(r *http.Request) bool {
-	claims, ok := r.Context().Value("claims").(*jwt.Claims)
+	claims, ok := r.Context().Value(ctxkeys.Claims).(*jwt.Claims)
 	if !ok || claims == nil {
-		claims, ok = r.Context().Value("user_claims").(*jwt.Claims)
+		claims, ok = r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 	}
 	if !ok || claims == nil {
 		return false
@@ -116,7 +117,7 @@ func (h *ReviewHandler) UpdateReviewHandler(w http.ResponseWriter, r *http.Reque
 	}
 
 	reviewerID := "SYSTEM"
-	if claims, ok := r.Context().Value("claims").(*jwt.Claims); ok && claims != nil {
+	if claims, ok := r.Context().Value(ctxkeys.Claims).(*jwt.Claims); ok && claims != nil {
 		reviewerID = claims.UserID
 	}
 

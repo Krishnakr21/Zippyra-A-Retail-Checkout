@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 	"io"
 	"os"
 	"strconv"
@@ -519,10 +521,10 @@ func NewMemoryRepository() Repository {
 		"demo_catalog.csv",
 		"../../demo_catalog.csv",
 		"../demo_catalog.csv",
-		"/Users/krishna/Downloads/Fatima/Zippyra/demo_catalog.csv",
 	}
 
 	for _, path := range csvPaths {
+		// #nosec G304 -- path comes from a fixed list of demo catalog locations
 		file, err := os.Open(path)
 		if err == nil {
 			r := csv.NewReader(file)
@@ -571,7 +573,7 @@ func NewMemoryRepository() Repository {
 						m.categories[catID] = &Category{
 							ID:        catID,
 							ChainID:   "chain-hq-001",
-							Name:      strings.Title(catName),
+							Name:      cases.Title(language.English, cases.NoLower).String(catName),
 							SortOrder: len(m.categories) + 1,
 							IsActive:  true,
 						}

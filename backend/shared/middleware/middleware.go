@@ -4,11 +4,12 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
-const UserClaimsKey = "user_claims"
+const UserClaimsKey = ctxkeys.UserClaims
 
 // MaxBytesMiddleware limits request body size to 1MB
 func MaxBytesMiddleware(maxBytes int64) func(http.Handler) http.Handler {
@@ -57,15 +58,15 @@ func AuthMiddleware(secret string) func(http.Handler) http.Handler {
 				return
 			}
 			tokenStr := authHeader[7:]
-			
+
 			if claims, err := jwt.ParseAndVerifyToken(tokenStr, secret); err == nil && claims != nil {
-				ctx := context.WithValue(r.Context(), "user_claims", claims)
+				ctx := context.WithValue(r.Context(), ctxkeys.UserClaims, claims)
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
 
 			if sessionClaims, err := jwt.ParseAndVerifySessionToken(tokenStr, secret); err == nil && sessionClaims != nil {
-				ctx := context.WithValue(r.Context(), "user_claims", sessionClaims)
+				ctx := context.WithValue(r.Context(), ctxkeys.UserClaims, sessionClaims)
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}

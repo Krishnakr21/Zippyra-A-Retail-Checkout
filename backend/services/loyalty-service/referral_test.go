@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -34,7 +35,7 @@ func TestReferralProgram(t *testing.T) {
 		claims, _ := jwt.ParseAndVerifyToken(token, jwtSecret)
 
 		req := httptest.NewRequest(http.MethodGet, "/v1/loyalty/referral-code", nil)
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		router.ServeHTTP(rr, req)
@@ -62,7 +63,7 @@ func TestReferralProgram(t *testing.T) {
 
 		body, _ := json.Marshal(ApplyReferralRequest{ReferralCode: referrerUser.ReferralCode})
 		req := httptest.NewRequest(http.MethodPost, "/v1/loyalty/referral/apply", bytes.NewReader(body))
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		router.ServeHTTP(rr, req)
@@ -78,7 +79,7 @@ func TestReferralProgram(t *testing.T) {
 
 		body, _ := json.Marshal(ApplyReferralRequest{ReferralCode: referrerUser.ReferralCode})
 		req := httptest.NewRequest(http.MethodPost, "/v1/loyalty/referral/apply", bytes.NewReader(body))
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		router.ServeHTTP(rr, req)
@@ -94,7 +95,7 @@ func TestReferralProgram(t *testing.T) {
 
 		body, _ := json.Marshal(ApplyReferralRequest{ReferralCode: referrerUser.ReferralCode})
 		req := httptest.NewRequest(http.MethodPost, "/v1/loyalty/referral/apply", bytes.NewReader(body))
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		router.ServeHTTP(rr, req)
@@ -147,7 +148,9 @@ func TestReferralProgram(t *testing.T) {
 		}
 
 		// Force expire the event
-		db.Exec("UPDATE referral_events SET status = 'EXPIRED' WHERE referred_user_id = ?", lateUser.UserID)
+		if _, err := db.Exec("UPDATE referral_events SET status = 'EXPIRED' WHERE referred_user_id = ?", lateUser.UserID); err != nil {
+			t.Fatalf("test setup failed: %v", err)
+		}
 
 		_, _, _, rewarded, _ := repo.ProcessFirstOrderReferralReward(ctx, lateUser.UserID, "ord-late-99")
 		if rewarded {

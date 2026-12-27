@@ -272,8 +272,8 @@ func (r *PostgresRepository) GetAutoPriority(ctx context.Context, category Categ
 // In-Memory Repository Fallback (for unit tests / mock mode)
 // -------------------------------------------------------------------
 type MemoryRepository struct {
-	tickets       map[string]*SupportTicket
-	messages      map[string][]*TicketMessage
+	tickets      map[string]*SupportTicket
+	messages     map[string][]*TicketMessage
 	autoPriority map[Category]Priority
 }
 
@@ -482,6 +482,7 @@ func (r *PostgresRepository) ListFeedback(ctx context.Context, sourceApp string,
 		offsetPlaceholder = "?"
 	}
 
+	// #nosec G201 -- only fixed column names and numbered placeholders are formatted in; values are bound as args
 	query := fmt.Sprintf(`SELECT id, user_id, user_type, source_app, nps_score, comment, context, created_at
 						  FROM feedback_submissions%s ORDER BY created_at DESC LIMIT %s OFFSET %s`, whereSQL, limitPlaceholder, offsetPlaceholder)
 	args = append(args, limit, offset)

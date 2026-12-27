@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -38,7 +39,7 @@ func (s *ShiftService) StartShift(ctx context.Context, staffID, storeID string) 
 func (s *ShiftService) EndShift(ctx context.Context, staffID string) error {
 	if err := s.repo.EndShift(ctx, staffID); err != nil {
 		if err == ErrNoActiveShift {
-			return fmt.Errorf(CodeNoActiveShift)
+			return errors.New(CodeNoActiveShift)
 		}
 		return err
 	}

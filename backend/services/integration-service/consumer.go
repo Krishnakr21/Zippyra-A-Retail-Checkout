@@ -105,6 +105,7 @@ func (c *EventConsumer) ProcessEvent(ctx context.Context, topic string, msgValue
 
 		// If DIRECT mode -> immediate push
 		if conn.IntegrationMode == IntegrationModeDirect && c.directPushWorker != nil {
+			// #nosec G118 -- background work must outlive the request that started it
 			go func(j *ERPSyncJob, cn *ERPConnection) {
 				_ = c.directPushWorker.PushSyncJob(context.Background(), j, cn)
 			}(job, conn)

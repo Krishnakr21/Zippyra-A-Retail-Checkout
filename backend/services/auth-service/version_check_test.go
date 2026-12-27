@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -37,7 +38,7 @@ func TestCompareSemver(t *testing.T) {
 func TestVersionCheck_HardUpdateRequired(t *testing.T) {
 	repo := NewMemoryRepository()
 	softMsg := "Please upgrade for new features"
-	err := repo.UpsertAppVersion(nil, &AppVersion{
+	err := repo.UpsertAppVersion(context.Background(), &AppVersion{
 		Platform:            "ANDROID",
 		MinSupportedVersion: "1.1.0",
 		LatestVersion:       "1.5.0",
@@ -67,7 +68,7 @@ func TestVersionCheck_HardUpdateRequired(t *testing.T) {
 func TestVersionCheck_SoftUpdateMessage(t *testing.T) {
 	repo := NewMemoryRepository()
 	softMsg := "A new performance update is available!"
-	err := repo.UpsertAppVersion(nil, &AppVersion{
+	err := repo.UpsertAppVersion(context.Background(), &AppVersion{
 		Platform:            "IOS",
 		MinSupportedVersion: "1.0.0",
 		LatestVersion:       "2.0.0",
@@ -98,7 +99,7 @@ func TestVersionCheck_SoftUpdateMessage(t *testing.T) {
 func TestVersionCheck_AlreadyOnLatest(t *testing.T) {
 	repo := NewMemoryRepository()
 	softMsg := "New update available"
-	err := repo.UpsertAppVersion(nil, &AppVersion{
+	err := repo.UpsertAppVersion(context.Background(), &AppVersion{
 		Platform:            "ANDROID",
 		MinSupportedVersion: "1.0.0",
 		LatestVersion:       "2.0.0",
@@ -207,7 +208,7 @@ func TestAdminUpdateAppVersion_RequiresStepUp(t *testing.T) {
 	assert.Equal(t, "1.3.0", updated.HardUpdateBelow)
 
 	// Verify persistence in repository
-	av, err := repo.GetAppVersion(nil, "ANDROID")
+	av, err := repo.GetAppVersion(context.Background(), "ANDROID")
 	assert.NoError(t, err)
 	assert.NotNil(t, av)
 	assert.Equal(t, "2.1.0", av.LatestVersion)
