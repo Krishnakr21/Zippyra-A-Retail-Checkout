@@ -58,7 +58,7 @@ test.describe('Retailer Dashboard Offer Authoring E2E Flow', () => {
     });
 
     // 1. Navigate to Retailer Offers page
-    await page.goto('http://localhost:3000/dashboard/offers');
+    await page.goto('http://localhost:3010/dashboard/offers');
 
     await expect(page.locator('text=Store Promotional Offers & Campaigns')).toBeVisible();
 
@@ -78,7 +78,8 @@ test.describe('Retailer Dashboard Offer Authoring E2E Flow', () => {
     await expect(page.locator('text=10% Off')).toBeVisible();
 
     // 6. Verify compiled rule appears in OfferPreviewPanel
+    await page.click('[data-testid="refresh-preview-btn"]');
     await expect(page.locator('[data-testid="compiled-rule-row-off-e2e-100"]')).toBeVisible();
-    await expect(page.locator('text=CATEGORY_PERCENT_OFF')).toBeVisible();
+    await expect(page.getByTestId('compiled-rule-row-off-e2e-100').getByText('CATEGORY_PERCENT_OFF')).toBeVisible();
   });
 });

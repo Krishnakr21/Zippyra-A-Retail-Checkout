@@ -8,6 +8,7 @@
     "react-dom": "^18.2.0"
   },
   "dependencies": {
+    "@axe-core/react": "^4.8.5",
     "recharts": "^3.10.1"
   }
 }

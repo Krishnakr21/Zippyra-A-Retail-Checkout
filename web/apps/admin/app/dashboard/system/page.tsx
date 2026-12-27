@@ -475,13 +475,13 @@ export default function SystemOpsPage() {
                 <div className="flex items-center justify-between bg-gray-50 p-4 rounded-lg border border-gray-200">
                   <span className="text-sm font-medium text-gray-700">Breaker State</span>
                   {breakerStatus.state === 'CLOSED' && (
-                    <Badge status="RECEIVED" /> // Green Healthy
+                    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Healthy (Razorpay Active)</span>
                   )}
                   {breakerStatus.state === 'OPEN' && (
-                    <Badge status="REJECTED" /> // Red Failing Over
+                    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">Failing Over (Cashfree Active)</span>
                   )}
                   {breakerStatus.state === 'HALF_OPEN' && (
-                    <Badge status="QC_PENDING" /> // Amber Testing Recovery
+                    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Testing Recovery</span>
                   )}
                 </div>
 

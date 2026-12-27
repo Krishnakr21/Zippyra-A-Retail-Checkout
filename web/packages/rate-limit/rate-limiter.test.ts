@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { checkBFFRateLimit, memoryRateLimiter } from './rate-limiter';
 

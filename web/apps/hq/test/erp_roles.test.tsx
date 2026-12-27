@@ -1,12 +1,12 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import HQERPPage from '../app/dashboard/erp/page';
 
 describe('HQ ERP Page Role Gating & Read-Only Controls', () => {
   beforeEach(() => {
     // Mock global fetch for connection list
-    global.fetch = jest.fn().mockImplementation((url: string) => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
       if (url.includes('/v1/integration/connections')) {
         return Promise.resolve({
           ok: true,

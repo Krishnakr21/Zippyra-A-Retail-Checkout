@@ -333,6 +333,7 @@ export const OfferForm: React.FC<OfferFormProps> = ({
         <button
           type="submit"
           id="submit-offer-btn"
+            data-testid="submit-offer-btn"
           disabled={submitting}
           className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg transition-colors disabled:opacity-50"
         >

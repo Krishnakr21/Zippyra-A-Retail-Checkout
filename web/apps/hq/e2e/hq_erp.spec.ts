@@ -40,7 +40,7 @@ test.describe('Chain HQ ERP Integration E2E Flow', () => {
     });
 
     // 1. Navigate to HQ ERP page
-    await page.goto('http://localhost:3002/dashboard/erp');
+    await page.goto('http://localhost:3012/dashboard/erp');
     await expect(page.locator('text=Enterprise ERP Integrations')).toBeVisible();
 
     // 2. Click "+ New ERP Connection" button
