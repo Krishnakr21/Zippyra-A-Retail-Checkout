@@ -38,7 +38,7 @@ export default function StoresPage() {
                 <tr key={s.id} className="hover:bg-slate-800/40 transition-colors">
                   <td className="px-6 py-4 font-semibold text-white">{s.name}</td>
                   <td className="px-6 py-4 text-slate-300">{s.city}, {s.state}</td>
-                  <td className="px-6 py-4 text-slate-400">{s.capacity_max || 500} shoppers</td>
+                  <td className="px-6 py-4 text-slate-400">{s.capacity_max ? `${s.capacity_max} shoppers` : '—'}</td>
                   <td className="px-6 py-4">
                     <span className={`px-3 py-1 rounded-full text-xs font-bold ${
                       s.status === 'ACTIVE'
@@ -91,7 +91,7 @@ export default function StoresPage() {
               </div>
               <div className="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
                 <span className="text-xs text-slate-500 block">Max Capacity</span>
-                <span className="text-slate-200">{selectedStore.capacity_max || 500} Max Shoppers</span>
+                <span className="text-slate-200">{selectedStore.capacity_max ? `${selectedStore.capacity_max} Max Shoppers` : 'Not set'}</span>
               </div>
             </div>
 
