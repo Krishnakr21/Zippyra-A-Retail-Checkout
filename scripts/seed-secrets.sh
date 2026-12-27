@@ -1,51 +1,81 @@
 #!/usr/bin/env bash
+# Creates the AWS Secrets Manager entries of one environment.
+#   scripts/seed-secrets.sh [environment]        (default: pilot)
+# It is safe to run again: private values that already exist are kept, and
+# generated keys are never printed.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Scripts to seed AWS Secrets Manager from .env.example files across backend services
 ENV=${1:-pilot}
 REGION=${AWS_REGION:-ap-south-1}
 PREFIX="zippyra/${ENV}"
 
-echo "Seeding AWS Secrets Manager under prefix: ${PREFIX} in region ${REGION}..."
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
-# Shared secret seeding
-echo "Seeding shared secret ${PREFIX}/shared..."
-aws secretsmanager create-secret --name "${PREFIX}/shared" \
-    --description "Shared secrets for Zippyra" \
-    --secret-string '{"JWT_SECRET":"dev-jwt-secret-key-32chars-min!!","DB_MAX_CONNS":"10"}' \
-    --region "${REGION}" 2>/dev/null || \
-aws secretsmanager put-secret-value --secret-id "${PREFIX}/shared" \
-    --secret-string '{"JWT_SECRET":"dev-jwt-secret-key-32chars-min!!","DB_MAX_CONNS":"10"}' \
-    --region "${REGION}"
-
-# Iterate services
-for service_dir in backend/services/*; do
-  if [ -d "$service_dir" ]; then
-    svc=$(basename "$service_dir")
-    secret_name="${PREFIX}/${svc}"
-    
-    echo "Processing ${svc}..."
-    
-    # Read .env.example if present, convert KEY=VAL to JSON
-    if [ -f "${service_dir}/.env.example" ]; then
-      json_payload=$(jq -n -R '
-        [inputs | select(length > 0 and (startswith("#") | not)) | capture("(?<k>^[^=]+)=(?<v>.*)")] |
-        from_entries
-      ' < "${service_dir}/.env.example")
-    else
-      json_payload='{"SERVICE_NAME":"'"${svc}"'"}'
-    fi
-    
-    aws secretsmanager create-secret --name "${secret_name}" \
-        --description "Secrets for ${svc}" \
-        --secret-string "${json_payload}" \
-        --region "${REGION}" 2>/dev/null || \
-    aws secretsmanager put-secret-value --secret-id "${secret_name}" \
-        --secret-string "${json_payload}" \
-        --region "${REGION}"
-        
-    echo "✅ Seeded ${secret_name}"
+# Prints the current JSON value of a secret, or {} if it has none yet. Any other
+# failure (no permission, no network) stops the script, so nothing is overwritten.
+read_secret() {
+  if aws secretsmanager get-secret-value --secret-id "$1" --region "$REGION" \
+      --query SecretString --output text 2>"$work/error"; then
+    return
   fi
+  if grep -q ResourceNotFoundException "$work/error"; then
+    echo '{}'
+    return
+  fi
+  cat "$work/error" >&2
+  return 1
+}
+
+# Stores the JSON on stdin. It goes through a private file, because command line
+# arguments are visible to other users of the machine.
+write_secret() {
+  cat >"$work/value"
+  if aws secretsmanager describe-secret --secret-id "$1" --region "$REGION" >/dev/null 2>&1; then
+    aws secretsmanager put-secret-value --secret-id "$1" --region "$REGION" \
+      --secret-string "file://$work/value" >/dev/null
+  else
+    aws secretsmanager create-secret --name "$1" --description "$2" --region "$REGION" \
+      --secret-string "file://$work/value" >/dev/null
+  fi
+}
+
+# These were published in the repository, so they protect nothing.
+is_private() {
+  case "$1" in
+    "" | zippyra-dev-jwt-secret-key-32bytes | dev-secret-key-change-in-prod | dev-jwt-secret-key-32chars-min!!) return 1 ;;
+  esac
+}
+
+echo "Seeding ${PREFIX} in ${REGION}..."
+
+shared=$(read_secret "${PREFIX}/shared")
+before=$shared
+if ! is_private "$(jq -r '.JWT_SECRET // ""' <<<"$shared")"; then
+  shared=$(NEW=$(openssl rand -base64 48) jq '.JWT_SECRET = env.NEW' <<<"$shared")
+  echo "${PREFIX}/shared: generated a private JWT_SECRET"
+fi
+if [ -z "$(jq -r '.ENCRYPTION_MASTER_KEY // ""' <<<"$shared")" ]; then
+  shared=$(NEW=$(openssl rand -base64 32) jq '.ENCRYPTION_MASTER_KEY = env.NEW' <<<"$shared")
+  echo "${PREFIX}/shared: generated a private ENCRYPTION_MASTER_KEY"
+fi
+shared=$(jq '.DB_MAX_CONNS //= "10"' <<<"$shared")
+if [ "$(jq -S . <<<"$before")" = "$(jq -S . <<<"$shared")" ]; then
+  echo "${PREFIX}/shared: kept"
+else
+  write_secret "${PREFIX}/shared" "Shared secrets for Zippyra" <<<"$shared"
+fi
+
+for service_dir in backend/services/*/; do
+  svc=$(basename "$service_dir")
+  if [ "$(read_secret "${PREFIX}/${svc}")" != '{}' ]; then
+    echo "${PREFIX}/${svc}: kept"
+    continue
+  fi
+  jq -n --arg name "$svc" '{SERVICE_NAME: $name}' | write_secret "${PREFIX}/${svc}" "Secrets for ${svc}"
+  echo "${PREFIX}/${svc}: created"
 done
 
-echo "Done seeding AWS Secrets Manager."
+echo "Done."

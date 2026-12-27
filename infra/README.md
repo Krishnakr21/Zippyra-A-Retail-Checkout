@@ -41,6 +41,31 @@ terraform plan -out=plan.tfplan
 terraform apply plan.tfplan
 ```
 
+## Signing Keys (before the first deployment)
+
+Every service signs and checks logins with `JWT_SECRET`. Outside local development
+the services refuse the keys published in this repository, so login services stop at
+startup until a private one exists.
+
+```bash
+# 1. Create private keys in AWS Secrets Manager (keeps the ones that exist)
+scripts/seed-secrets.sh pilot
+
+# 2. Give them to the pods as the "shared-secrets" Kubernetes secret
+aws secretsmanager get-secret-value --secret-id zippyra/pilot/shared \
+    --query SecretString --output text --region ap-south-1 |
+  jq '{apiVersion: "v1", kind: "Secret", metadata: {name: "shared-secrets", namespace: "zippyra-pilot"}, stringData: .}' |
+  kubectl apply -f -
+```
+
+Changing `JWT_SECRET` later signs everyone out. Changing `ENCRYPTION_MASTER_KEY`
+makes stored 2FA and ERP secrets unreadable.
+
+The admin console also needs `GOOGLE_OAUTH_CLIENT_ID_WEB`, `ALLOWED_ADMIN_EMAIL_DOMAIN`
+and, for the first administrator, `BOOTSTRAP_ADMIN_EMAIL` on admin-auth-service. Staff
+and HQ login codes need `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_PHONE`
+on retailer-auth-service and chain-hq-service.
+
 ## DPDP Data Localization
 
 All Terraform modules enforce `aws_region` via a validation block:

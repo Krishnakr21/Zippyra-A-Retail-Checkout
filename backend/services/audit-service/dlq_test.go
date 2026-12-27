@@ -14,10 +14,10 @@ import (
 
 func generateAdminTestToken() string {
 	claims := &jwt.Claims{
-		UserID:   uuid.New().String(),
+		AdminID:  uuid.New().String(),
 		Email:    "admin@zippyra.com",
-		Role:     "ADMIN",
-		UserType: "STAFF",
+		Role:     "SUPER_ADMIN",
+		UserType: "ADMIN",
 	}
 	token, _ := jwt.GenerateToken(claims, "zippyra-dev-jwt-secret-key-32bytes", 30*time.Minute)
 	return token

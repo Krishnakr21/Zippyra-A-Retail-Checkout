@@ -11,4 +11,4 @@ lint:
 	golangci-lint run ./...
 
 migrate:
-	@echo "Running database migrations..."
+	./scripts/migrate.sh

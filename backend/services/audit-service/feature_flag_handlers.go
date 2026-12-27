@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/zippyra/backend/shared/audit"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
+	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/featureflags"
 )
 
@@ -146,12 +147,9 @@ func (h *AuditHandler) HandleUpdateFeatureFlag(w http.ResponseWriter, r *http.Re
 	}
 
 	// High-risk flag step-up check
-	if isHighRiskFlag(key) {
-		stepUpHeader := r.Header.Get("X-StepUp-Token")
-		if stepUpHeader == "" {
-			sharedErrors.WriteError(w, http.StatusForbidden, "STEP_UP_REQUIRED", "High-risk feature flag modification requires step-up authentication", nil)
-			return
-		}
+	if isHighRiskFlag(key) && !claims.HasFreshStepUp(jwt.STEP_UP_FRESHNESS_MINUTES*time.Minute) {
+		sharedErrors.WriteError(w, http.StatusForbidden, "STEP_UP_REQUIRED", "High-risk feature flag modification requires step-up authentication", nil)
+		return
 	}
 
 	flag, err := h.repo.GetFeatureFlag(r.Context(), key)

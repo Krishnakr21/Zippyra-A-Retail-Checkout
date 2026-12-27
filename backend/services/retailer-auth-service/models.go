@@ -65,6 +65,7 @@ type StaffShift struct {
 
 type CreateStaffRequest struct {
 	StoreID string `json:"store_id"`
+	ChainID string `json:"chain_id"` // administrators only
 	Phone   string `json:"phone"`
 	Name    string `json:"name"`
 	Role    string `json:"role"`

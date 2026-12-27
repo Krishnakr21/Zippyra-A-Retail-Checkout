@@ -23,3 +23,12 @@ func TestIsLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestKubernetesIsNeverLocal(t *testing.T) {
+	t.Setenv("ENVIRONMENT", "")
+	t.Setenv("APP_ENV", "")
+	t.Setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+	if IsLocal() {
+		t.Error("a pod without ENVIRONMENT or APP_ENV must not count as local")
+	}
+}

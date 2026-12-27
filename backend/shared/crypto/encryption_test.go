@@ -2,6 +2,8 @@ package crypto
 
 import (
 	"bytes"
+	"encoding/base64"
+	"errors"
 	"testing"
 )
 
@@ -38,5 +40,33 @@ func TestDecrypt_TamperedCiphertext(t *testing.T) {
 	_, err := Decrypt(encrypted, masterKey)
 	if err == nil {
 		t.Fatalf("Expected error when decrypting tampered ciphertext, got nil")
+	}
+}
+
+func TestGetEncryptionKey_DeploymentNeedsPrivateKey(t *testing.T) {
+	private := bytes.Repeat([]byte{7}, 32)
+	cases := map[string]struct {
+		key  string
+		want error
+	}{
+		"unset":                {"", ErrNoPrivateKey},
+		"too short":            {"short", ErrNoPrivateKey},
+		"published key":        {devKey[:32], ErrNoPrivateKey},
+		"published key base64": {base64.StdEncoding.EncodeToString([]byte(devKey)[:32]), ErrNoPrivateKey},
+		"private key":          {base64.StdEncoding.EncodeToString(private), nil},
+	}
+	t.Setenv("ADMIN_TOTP_ENCRYPTION_KEY", "")
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("ENCRYPTION_MASTER_KEY", c.key)
+			t.Setenv("APP_ENV", "pilot")
+			if _, err := GetEncryptionKey(""); !errors.Is(err, c.want) {
+				t.Errorf("deployed: got %v, want %v", err, c.want)
+			}
+			t.Setenv("APP_ENV", "")
+			if key, err := GetEncryptionKey(""); err != nil || len(key) != 32 {
+				t.Errorf("local: got %d bytes, %v", len(key), err)
+			}
+		})
 	}
 }

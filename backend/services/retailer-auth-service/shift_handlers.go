@@ -141,7 +141,7 @@ func (h *ShiftHandler) HandleGetShiftHistory(w http.ResponseWriter, r *http.Requ
 	}
 
 	claims, err := h.extractClaims(r)
-	if err != nil || (claims.Role != RoleManager && claims.Role != RoleAdmin) {
+	if err != nil || !canManageStaff(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Manager or Admin authorization required", nil)
 		return
 	}

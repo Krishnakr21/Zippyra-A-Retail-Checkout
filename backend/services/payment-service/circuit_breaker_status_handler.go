@@ -22,7 +22,7 @@ func (h *PaymentHandler) HandleCircuitBreakerStatus(w http.ResponseWriter, r *ht
 	}
 	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 	claims, err := jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
-	if err != nil || claims.Role != "ADMIN" {
+	if err != nil || claims.UserType != "ADMIN" {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Admin role required", nil)
 		return
 	}

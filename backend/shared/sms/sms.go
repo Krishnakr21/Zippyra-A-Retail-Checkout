@@ -2,24 +2,33 @@ package sms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/logger"
 )
+
+// ErrNotConfigured means no SMS provider is set up, so the code went nowhere.
+var ErrNotConfigured = errors.New("SMS is not configured: set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM_PHONE")
 
 type SmsSender interface {
 	SendSMS(ctx context.Context, phone, code string) error
 }
 
-// LogSmsSender logs OTP to stdout/log for dev/test
+// LogSmsSender prints the code to the service log. It only works with the local
+// development switch (see devauth), because anyone who reads the log can sign in.
 type LogSmsSender struct{}
 
 func (l *LogSmsSender) SendSMS(ctx context.Context, phone, code string) error {
-	logger.Info("SMS OTP delivered to %s (Dev Log Only)", logger.MaskPhone(phone))
+	if !devauth.Enabled() {
+		return ErrNotConfigured
+	}
+	logger.Info("[DEV ONLY] login code for %s: %s", logger.MaskPhone(phone), code)
 	return nil
 }
 
@@ -39,10 +48,8 @@ func NewTwilioSmsSender() *TwilioSmsSender {
 }
 
 func (t *TwilioSmsSender) SendSMS(ctx context.Context, phone, code string) error {
-	if t.AccountSID == "" || t.AuthToken == "" {
-		// Fallback to log sender if credentials missing
-		logger.Info("Twilio credentials not configured. SMS code for %s (Dev Log Only)", logger.MaskPhone(phone))
-		return nil
+	if t.AccountSID == "" || t.AuthToken == "" || t.FromPhone == "" {
+		return (&LogSmsSender{}).SendSMS(ctx, phone, code)
 	}
 
 	apiURL := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", t.AccountSID)
