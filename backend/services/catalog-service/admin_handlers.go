@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/kafka"
@@ -421,8 +422,8 @@ func (h *AdminCatalogHandler) HandleReindexES(w http.ResponseWriter, r *http.Req
 func (h *AdminCatalogHandler) getChainIDFromContext(r *http.Request) string {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		if chainID := r.Header.Get("X-Chain-ID"); chainID != "" {
-			return chainID
+		if claims := devauth.HeaderClaims(r); claims != nil {
+			return claims.ChainID
 		}
 		return ""
 	}
@@ -431,10 +432,16 @@ func (h *AdminCatalogHandler) getChainIDFromContext(r *http.Request) string {
 	if err != nil || claims == nil {
 		return ""
 	}
-	if chainID := r.Header.Get("X-Chain-ID"); chainID != "" {
-		return chainID
+	switch claims.UserType {
+	case "ADMIN", "SYSTEM":
+		if chainID := r.Header.Get("X-Chain-ID"); chainID != "" {
+			return chainID
+		}
+		return "chain-hq-001"
+	case "CHAIN_HQ", "STAFF":
+		return claims.ChainID
 	}
-	return "chain-hq-001"
+	return "" // customers and devices have no catalog admin rights
 }
 
 func (h *AdminCatalogHandler) publishCatalogUpdated(ctx context.Context, storeID, chainID string, syncSeq int64, changedCount int) {

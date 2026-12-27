@@ -26,6 +26,16 @@ plugins:
           - X-Powered-By
           - Server
 
+  # 3b. Callers prove who they are with a token, never with these headers
+  - name: request-transformer
+    config:
+      remove:
+        headers:
+          - X-User-ID
+          - X-User-Type
+          - X-User-Role
+          - X-Internal-Service
+
   # 4. Global Request Size Limiting (1MB default)
   - name: request-size-limiting
     config:

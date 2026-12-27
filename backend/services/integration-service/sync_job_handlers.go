@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -20,7 +21,7 @@ func NewSyncJobHandler(repo IntegrationRepository, directPushWorker *DirectPushW
 	return &SyncJobHandler{
 		repo:             repo,
 		directPushWorker: directPushWorker,
-		jwtSecret:        "dev-secret-key-change-in-prod",
+		jwtSecret:        jwt.SecretFromEnv(),
 	}
 }
 
@@ -34,15 +35,8 @@ func (h *SyncJobHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 		}
 	}
 
-	role := r.Header.Get("X-User-Role")
-	chainID := r.Header.Get("X-Chain-ID")
-	userID := r.Header.Get("X-User-ID")
-	if role != "" {
-		return &jwt.Claims{
-			UserID:  userID,
-			Role:    role,
-			ChainID: chainID,
-		}, nil
+	if claims := devauth.HeaderClaims(r); claims != nil && claims.Role != "" {
+		return claims, nil
 	}
 	return nil, sharedErrors.NewAPIError(sharedErrors.CodeUnauthorized, "Unauthorized", nil)
 }

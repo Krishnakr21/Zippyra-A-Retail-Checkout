@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/ctxkeys"
@@ -46,7 +47,7 @@ func SetupRoutes(authH *AuthHandler, userH *UserManagementHandler, dashH *Dashbo
 		}
 	}
 
-	stepUpMiddleware := middleware.RequireStepUp(jwt.STEP_UP_FRESHNESS_MINUTES)
+	stepUpMiddleware := middleware.RequireStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute)
 
 	// Auth & Profile
 	r.HandleFunc("/v1/chain-hq/refresh", tokenMiddleware(authH.HandleRefresh)).Methods("POST")

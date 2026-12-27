@@ -12,7 +12,7 @@ import (
 func TestOfferScopeEnforcement(t *testing.T) {
 	repo := NewMemoryOfferRepository()
 	compiler := NewOfferCompiler(repo, nil)
-	adminHandler := NewOfferAdminHandler(repo, compiler, nil)
+	adminHandler := NewOfferAdminHandler(repo, compiler, nil, "")
 
 	router := SetupRoutes(nil, nil, adminHandler, nil, nil)
 

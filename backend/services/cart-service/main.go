@@ -118,10 +118,10 @@ func main() {
 
 	customerHandler := NewCartHandler(cartStore, holdManager, offerEngine, checkoutRepo, lockManager, catalogEngine, eventProc, cfg.JWT.Secret, offerRepo)
 	internalHandler := NewInternalCartHandler(checkoutRepo, cartStore, holdManager, lockManager, cfg.JWT.Secret)
-	adminHandler := NewOfferAdminHandler(offerRepo, offerCompiler, redisCmdable)
+	adminHandler := NewOfferAdminHandler(offerRepo, offerCompiler, redisCmdable, cfg.JWT.Secret)
 
 	couponCompiler := NewCouponCompiler(redisCmdable)
-	couponAdminHandler := NewCouponAdminHandler(offerRepo, couponCompiler)
+	couponAdminHandler := NewCouponAdminHandler(offerRepo, couponCompiler, cfg.JWT.Secret)
 	couponReconcileJob := NewCouponReconciliationJob(offerRepo, couponCompiler)
 	go couponReconcileJob.StartHourlyLoop(ctx)
 
