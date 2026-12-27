@@ -54,6 +54,17 @@ func (h *OrderHandler) extractAuthClaims(r *http.Request) (*jwt.Claims, error) {
 	return claims, nil
 }
 
+// canSeeStoreOrders limits staff to the orders of their own store.
+func canSeeStoreOrders(claims *jwt.Claims, storeID string) bool {
+	switch claims.UserType {
+	case "ADMIN", "SYSTEM":
+		return true
+	case "STAFF":
+		return claims.StoreID != "" && claims.StoreID == storeID
+	}
+	return claims.Role == RoleSystem || claims.Role == RoleAdmin
+}
+
 // GetOrderHistoryHandler lists customer order history
 // @Summary Get Order History
 // @Description Paginated order history list for authenticated user
@@ -118,8 +129,8 @@ func (h *OrderHandler) GetOrderDetailHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Ownership check: user can only view their own order unless SYSTEM/ADMIN
-	if order.UserID != claims.UserID && claims.Role != RoleSystem && claims.Role != RoleAdmin {
+	// Customers can only view their own orders, staff those of their store
+	if order.UserID != claims.UserID && !canSeeStoreOrders(claims, order.StoreID) {
 		sharedErrors.WriteError(w, http.StatusNotFound, sharedErrors.CodeOrderNotFound, "Order not found", nil)
 		return
 	}
@@ -198,6 +209,10 @@ func (h *OrderHandler) GetStoreOrdersHandler(w http.ResponseWriter, r *http.Requ
 		sharedErrors.WriteError(w, http.StatusBadRequest, sharedErrors.CodeInvalidRequest, "store_id is required", nil)
 		return
 	}
+	if !canSeeStoreOrders(claims, storeID) {
+		sharedErrors.WriteError(w, http.StatusForbidden, sharedErrors.CodeForbidden, "You can only view orders of your own store", nil)
+		return
+	}
 
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	pageSize, _ := strconv.Atoi(r.URL.Query().Get("page_size"))
@@ -225,7 +240,7 @@ func (h *OrderHandler) AcceptReturnHandler(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	orderID := vars["id"]
 	order, err := h.repo.GetOrderByID(r.Context(), orderID)
-	if err != nil || order == nil {
+	if err != nil || order == nil || (claims.UserType == "STAFF" && claims.StoreID != order.StoreID) {
 		sharedErrors.WriteError(w, http.StatusNotFound, sharedErrors.CodeOrderNotFound, "Order not found", nil)
 		return
 	}
@@ -260,7 +275,7 @@ func (h *OrderHandler) RejectReturnHandler(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	orderID := vars["id"]
 	order, err := h.repo.GetOrderByID(r.Context(), orderID)
-	if err != nil || order == nil {
+	if err != nil || order == nil || (claims.UserType == "STAFF" && claims.StoreID != order.StoreID) {
 		sharedErrors.WriteError(w, http.StatusNotFound, sharedErrors.CodeOrderNotFound, "Order not found", nil)
 		return
 	}

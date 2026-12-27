@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/devauth"
@@ -253,6 +254,23 @@ func (h *StaffHandler) HandleRequestManagerReset(w http.ResponseWriter, r *http.
 	_ = json.NewEncoder(w).Encode(map[string]string{
 		"message": "Reset request sent to Store Manager. Please verify your identity with store management in person.",
 	})
+}
+
+// requireFreshLogin lets a request through only when its token was issued for a
+// login code or a 2FA check in the last few minutes.
+func (h *StaffHandler) requireFreshLogin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, err := h.extractClaims(r)
+		if err != nil {
+			errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+			return
+		}
+		if !claims.HasFreshStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute) {
+			errors.WriteError(w, http.StatusForbidden, CodeStepUpRequired, "Confirm it is you with a new login code", nil)
+			return
+		}
+		next(w, r)
+	}
 }
 
 func (h *StaffHandler) HandleDeactivateStaff(w http.ResponseWriter, r *http.Request) {

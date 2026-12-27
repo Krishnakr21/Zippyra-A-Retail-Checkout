@@ -41,7 +41,7 @@ func RegisterRoutes(
 
 	// API Subrouter (JWT Protected)
 	api := r.PathPrefix("/v1/warehouse").Subrouter()
-	api.Use(middleware.AuthMiddleware(jwtSecret))
+	api.Use(middleware.AuthMiddleware(jwtSecret), middleware.RequireStoreAccess)
 
 	// Purchase Orders
 	api.HandleFunc("/po", poHandler.CreatePOHandler).Methods(http.MethodPost)
@@ -51,6 +51,7 @@ func RegisterRoutes(
 
 	// GRN & QC
 	api.HandleFunc("/grn", grnHandler.CreateGRNHandler).Methods(http.MethodPost)
+	api.HandleFunc("/grn/{id}", grnHandler.GetGRNHandler).Methods(http.MethodGet)
 	api.HandleFunc("/grn/{id}/qc", grnHandler.UpdateQCHandler).Methods(http.MethodPut)
 	api.HandleFunc("/grn/{id}/complete", grnHandler.CompleteGRNHandler).Methods(http.MethodPost)
 

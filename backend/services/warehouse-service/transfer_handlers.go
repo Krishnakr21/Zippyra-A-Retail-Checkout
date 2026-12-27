@@ -40,7 +40,7 @@ func NewTransferHandlerWithClient(repo Repository, inventoryClient InventoryClie
 
 func (h *TransferHandler) CreateTransferHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 
 	var req CreateTransferRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -407,6 +407,9 @@ func (h *TransferHandler) ReceiveTransferHandler(w http.ResponseWriter, r *http.
 
 func (h *TransferHandler) ListChainTransfersHandler(w http.ResponseWriter, r *http.Request) {
 	chainID := r.URL.Query().Get("chain_id")
+	if claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims); chainID == "" && claims != nil {
+		chainID = claims.ChainID
+	}
 	statusFilter := r.URL.Query().Get("status")
 
 	if h.transferClient != nil {

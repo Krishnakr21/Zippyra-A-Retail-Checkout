@@ -14,7 +14,7 @@ import (
 )
 
 type TransferClient interface {
-	CreateTransfer(ctx context.Context, req CreateTransferRequest, claims *jwt.SessionClaims) (*TransferOrder, error)
+	CreateTransfer(ctx context.Context, req CreateTransferRequest, claims *jwt.Claims) (*TransferOrder, error)
 	ListTransfers(ctx context.Context, chainID, status string) ([]*TransferOrder, error)
 	GetTransfer(ctx context.Context, id string) (*TransferOrder, error)
 	ApproveTransfer(ctx context.Context, id string) (map[string]interface{}, error)
@@ -55,7 +55,7 @@ func (c *httpTransferClient) generateSystemToken() string {
 	return token
 }
 
-func (c *httpTransferClient) CreateTransfer(ctx context.Context, req CreateTransferRequest, claims *jwt.SessionClaims) (*TransferOrder, error) {
+func (c *httpTransferClient) CreateTransfer(ctx context.Context, req CreateTransferRequest, claims *jwt.Claims) (*TransferOrder, error) {
 	url := fmt.Sprintf("%s/v1/transfer/internal/transfers", c.baseURL)
 
 	bodyBytes, err := json.Marshal(req)

@@ -52,7 +52,11 @@ func NewHTTPInventoryClient(baseURL, jwtSecret string) *HTTPInventoryClient {
 }
 
 func (c *HTTPInventoryClient) generateSystemToken() string {
-	token, _ := jwt.GenerateSessionToken("system-warehouse-service", "SYSTEM", "", "", c.jwtSecret, 1*time.Hour)
+	token, _ := jwt.GenerateToken(&jwt.Claims{
+		UserID:   "system-warehouse-service",
+		UserType: "SYSTEM",
+		Role:     "SYSTEM",
+	}, c.jwtSecret, 1*time.Hour)
 	return token
 }
 

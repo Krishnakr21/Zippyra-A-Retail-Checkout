@@ -118,7 +118,7 @@ func (h *AuthHandler) HandleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Issue JWT
-	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID)
+	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID, time.Now().Unix())
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
 		return
@@ -132,6 +132,7 @@ func (h *AuthHandler) HandleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 			Name:      staff.Name,
 			Role:      staff.Role,
 			StoreID:   staff.StoreID,
+			ChainID:   staff.ChainID,
 			StoreName: "Downtown Store",
 			HasPinSet: staff.PinHash != nil,
 		},
@@ -228,7 +229,7 @@ func (h *AuthHandler) HandlePinLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID)
+	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID, 0)
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
 		return
@@ -242,6 +243,7 @@ func (h *AuthHandler) HandlePinLogin(w http.ResponseWriter, r *http.Request) {
 			Name:      staff.Name,
 			Role:      staff.Role,
 			StoreID:   staff.StoreID,
+			ChainID:   staff.ChainID,
 			StoreName: "Downtown Store",
 			HasPinSet: true,
 		},
@@ -286,7 +288,7 @@ func (h *AuthHandler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, newRefreshToken, err := h.issueTokens(staff, sess.ID)
+	accessToken, newRefreshToken, err := h.issueTokens(staff, sess.ID, claims.StepUpAt)
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
 		return
@@ -347,7 +349,9 @@ func (h *AuthHandler) HandleMe(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(staff)
 }
 
-func (h *AuthHandler) issueTokens(staff *StaffMember, sessionID string) (string, string, error) {
+// issueTokens takes the time of the last login code as stepUpAt, or 0 when the
+// staff member did not use one.
+func (h *AuthHandler) issueTokens(staff *StaffMember, sessionID string, stepUpAt int64) (string, string, error) {
 	claims := &jwt.Claims{
 		UserID:    staff.ID,
 		StoreID:   staff.StoreID,
@@ -355,6 +359,7 @@ func (h *AuthHandler) issueTokens(staff *StaffMember, sessionID string) (string,
 		Role:      staff.Role,
 		UserType:  "STAFF",
 		SessionID: sessionID,
+		StepUpAt:  stepUpAt,
 	}
 
 	accessToken, err := jwt.GenerateToken(claims, h.jwtSecret, 8*time.Hour)

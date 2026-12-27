@@ -45,7 +45,7 @@ func RegisterRoutes(r *mux.Router, customerHandler *CustomerHandler, internalHan
 
 	// Internal SYSTEM JWT endpoints (called by payment-service)
 	internalSub := r.PathPrefix("/v1/loyalty/internal").Subrouter()
-	internalSub.Use(middleware.AuthMiddleware(jwtSecret))
+	internalSub.Use(middleware.AuthMiddleware(jwtSecret), middleware.RequireSystem)
 	internalSub.HandleFunc("/reserve", internalHandler.ReservePointsHandler).Methods("POST")
 	internalSub.HandleFunc("/commit", internalHandler.CommitPointsHandler).Methods("POST")
 	internalSub.HandleFunc("/release", internalHandler.ReleasePointsHandler).Methods("POST")
