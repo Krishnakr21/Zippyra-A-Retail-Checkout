@@ -1,9 +1,14 @@
 import { api } from '@zippyra/api-client';
-import { GoodsReceivedNote } from '@zippyra/types';
+import { GoodsReceivedNote, GRNLineItem } from '@zippyra/types';
 
 export function useGrn() {
-  const createGRN = async (grnData: Partial<GoodsReceivedNote>) => {
-    return api.post<GoodsReceivedNote>('/api/warehouse/grn', grnData);
+  const createGRN = async (grnData: Partial<Omit<GoodsReceivedNote, 'line_items'>> & { line_items: Partial<GRNLineItem>[] }) => {
+    // The service answers with line_items but reads items.
+    return api.post<GoodsReceivedNote>('/api/warehouse/grn', { ...grnData, items: grnData.line_items });
+  };
+
+  const getGRN = async (grnId: string) => {
+    return api.get<GoodsReceivedNote>(`/api/warehouse/grn/${grnId}`);
   };
 
   const updateQC = async (grnId: string, lineItemUpdates: { grn_line_item_id: string; qc_status: string }[]) => {
@@ -18,6 +23,7 @@ export function useGrn() {
 
   return {
     createGRN,
+    getGRN,
     updateQC,
     completeGRN,
   };

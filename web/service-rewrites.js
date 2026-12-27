@@ -26,10 +26,12 @@ const services = {
   warehouse: ['WAREHOUSE', 8091],
 };
 
+function serviceUrl(name) {
+  const [service, port] = services[name];
+  return process.env[`${service}_SERVICE_URL`] || `http://localhost:${port}`;
+}
+
 module.exports = function serviceRewrites(...names) {
-  return names.map((name) => {
-    const [service, port] = services[name];
-    const base = process.env[`${service}_SERVICE_URL`] || `http://localhost:${port}`;
-    return { source: `/v1/${name}/:path*`, destination: `${base}/v1/${name}/:path*` };
-  });
+  return names.map((name) => ({ source: `/v1/${name}/:path*`, destination: `${serviceUrl(name)}/v1/${name}/:path*` }));
 };
+module.exports.serviceUrl = serviceUrl;

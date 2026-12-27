@@ -13,7 +13,8 @@ export function usePurchaseOrders() {
   };
 
   const createPO = async (poData: Partial<PurchaseOrder>) => {
-    return api.post<PurchaseOrder>('/api/warehouse/po', poData);
+    // The service answers with line_items but reads items.
+    return api.post<PurchaseOrder>('/api/warehouse/po', { ...poData, items: poData.line_items });
   };
 
   const submitPO = async (id: string) => {

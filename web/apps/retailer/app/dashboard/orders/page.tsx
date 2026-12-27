@@ -5,19 +5,23 @@ import { useRouter } from 'next/navigation';
 import { DataTable, Column, Badge } from '@zippyra/ui';
 import { Order } from '@zippyra/types';
 import { useOrders } from '@zippyra/hooks';
+import { LoadError } from '../../components/LoadError';
+import { useSignedInStaff } from '../../lib/session';
 
 export default function OrdersPage() {
   const router = useRouter();
+  const { store_id: storeId } = useSignedInStaff();
   const { getStoreOrders } = useOrders();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    getStoreOrders('store-001')
+    getStoreOrders(storeId)
       .then((res) => setOrders(res.orders || []))
-      .catch(() => setOrders([]))
+      .catch((err) => setError(`Could not load the orders: ${err.message}`))
       .finally(() => setLoading(false));
-  }, []);
+  }, [storeId]);
 
   const columns: Column<Order>[] = [
     {
@@ -56,6 +60,8 @@ export default function OrdersPage() {
         <h1 className="text-2xl font-bold text-gray-900">Store Orders</h1>
         <p className="text-sm text-gray-500 mt-1">History of customer self-checkout orders and return requests</p>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="text-center py-12 text-gray-500">Loading store orders...</div>

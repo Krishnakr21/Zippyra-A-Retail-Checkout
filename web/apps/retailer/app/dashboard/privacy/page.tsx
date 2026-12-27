@@ -1,21 +1,25 @@
 "use client";
 
 import React, { useState } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { LoadError } from "../../components/LoadError";
+import { retailerSession } from "../../lib/session";
 
 export default function RetailerPrivacyPage() {
   const [requestType, setRequestType] = useState<"ACCESS" | "DELETION">("ACCESS");
   const [detail, setDetail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
+    setError("");
     try {
-      const res = await fetch("/v1/compliance/requests", {
+      const res = await retailerSession.fetch("/v1/compliance/dpdp/requests", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "MANAGER",
         },
         body: JSON.stringify({
           request_type: requestType,
@@ -23,14 +27,11 @@ export default function RetailerPrivacyPage() {
         }),
       });
 
-      if (res.ok) {
-        setMessage(`DPDP ${requestType} request successfully submitted. Statutory SLA: 30 days.`);
-        setDetail("");
-      } else {
-        setMessage("Submitted request to compliance service. Request under review.");
-      }
-    } catch {
-      setMessage("Submitted request to compliance service.");
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      setMessage(`DPDP ${requestType} request successfully submitted. Statutory SLA: 30 days.`);
+      setDetail("");
+    } catch (err: any) {
+      setError(`Your request was not sent: ${err.message}`);
     }
   };
 
@@ -69,6 +70,8 @@ export default function RetailerPrivacyPage() {
       {/* Submit DPDP Request */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
         <h2 className="text-lg font-bold text-slate-800">Submit Staff Data Request</h2>
+
+        <LoadError message={error} />
 
         {message && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded-lg">

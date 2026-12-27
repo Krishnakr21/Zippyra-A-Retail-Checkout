@@ -2,37 +2,42 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { errorMessage } from '@zippyra/auth';
+import { LoadError } from '../../../components/LoadError';
+import { retailerSession, useSignedInStaff } from '../../../lib/session';
 
 export default function BulkImportPage() {
   const router = useRouter();
+  const { store_id: storeId } = useSignedInStaff();
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<string>('');
   const [progress, setProgress] = useState<number>(0);
-  const [failedRows, setFailedRows] = useState<{ row: number; error: string }[]>([]);
+  const [failedRows, setFailedRows] = useState<{ row_number: number; reason: string }[]>([]);
+  const [error, setError] = useState('');
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) return;
     setUploading(true);
+    setError('');
 
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('store_id', 'store-001');
+    formData.append('store_id', storeId);
 
     try {
-      const res = await fetch('/api/catalog/import', {
+      const res = await retailerSession.fetch('/v1/catalog/admin/import', {
         method: 'POST',
         body: formData,
       });
-      const data = await res.json();
-      if (data.job_id) {
-        setJobId(data.job_id);
-        startPolling(data.job_id);
-      }
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      const job = await res.json();
+      setJobId(job.id);
+      startPolling(job.id);
     } catch (err: any) {
-      alert(err.message || 'CSV Import upload failed');
+      setError(`The import did not start: ${err.message}`);
       setUploading(false);
     }
   };
@@ -40,19 +45,20 @@ export default function BulkImportPage() {
   const startPolling = (id: string) => {
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/catalog/import/${id}`);
-        const data = await res.json();
-        setStatus(data.status);
-        setProgress(data.progress || 50);
+        const res = await retailerSession.fetch(`/v1/catalog/admin/import/${id}/status`);
+        if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+        const job = await res.json();
+        const finished = job.status === 'COMPLETED' || job.status === 'FAILED';
+        setStatus(job.status);
+        setProgress(finished ? 100 : (100 * job.processed_rows) / Math.max(1, job.total_rows));
 
-        if (data.status === 'COMPLETED' || data.status === 'FAILED') {
+        if (finished) {
           clearInterval(interval);
           setUploading(false);
-          if (data.failed_rows) {
-            setFailedRows(data.failed_rows);
-          }
+          setFailedRows(job.error_rows || []);
         }
-      } catch (_) {
+      } catch (err: any) {
+        setError(`Could not check the import: ${err.message}`);
         clearInterval(interval);
         setUploading(false);
       }
@@ -68,6 +74,8 @@ export default function BulkImportPage() {
         <h1 className="text-2xl font-bold text-gray-900">Bulk CSV Product Import</h1>
         <p className="text-sm text-gray-500 mt-1">Upload a CSV file containing barcode, name, price, mrp, and hsn_code headers</p>
       </div>
+
+      <LoadError message={error} />
 
       {!jobId ? (
         <form onSubmit={handleUpload} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-4">
@@ -117,8 +125,8 @@ export default function BulkImportPage() {
                   <tbody className="divide-y">
                     {failedRows.map((r, i) => (
                       <tr key={i}>
-                        <td className="px-4 py-2 font-mono">{r.row}</td>
-                        <td className="px-4 py-2 text-red-700">{r.error}</td>
+                        <td className="px-4 py-2 font-mono">{r.row_number}</td>
+                        <td className="px-4 py-2 text-red-700">{r.reason}</td>
                       </tr>
                     ))}
                   </tbody>

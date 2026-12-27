@@ -154,7 +154,7 @@ Spin up Go backend microservices, Redis, PostgreSQL, and Flutter web servers:
 #### 🌐 Access Local Application Interfaces
 - **Customer Shopping App (Web)**: `http://localhost:3020`
 - **Staff POS Assist App (Web)**: `http://localhost:3021`
-- **Merchant Dashboard (Web)**: `http://localhost:3000`
+- **Merchant Dashboard (Web)**: `http://localhost:3010`
 - **Go API Gateway**: `http://localhost:8080`
 
 ---

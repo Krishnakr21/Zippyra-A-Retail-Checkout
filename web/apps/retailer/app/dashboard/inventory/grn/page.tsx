@@ -3,28 +3,22 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGrn } from '@zippyra/hooks';
+import { useSignedInStaff } from '../../../lib/session';
 
 export default function GrnListPage() {
   const router = useRouter();
+  const { store_id: storeId } = useSignedInStaff();
   const { createGRN } = useGrn();
   const [showAdHocModal, setShowAdHocModal] = useState(false);
-  const [barcode, setBarcode] = useState('8901112223334');
+  const [barcode, setBarcode] = useState('');
   const [qty, setQty] = useState(10);
 
   const handleCreateAdHoc = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const res = await createGRN({
-        store_id: 'store-001',
-        line_items: [
-          {
-            id: 'item-1',
-            barcode,
-            qty_received: qty,
-            unit_cost_paise: 1000,
-            qc_status: 'PENDING',
-          },
-        ],
+        store_id: storeId,
+        line_items: [{ barcode, qty_received: qty, unit_cost_paise: 1000 }],
       });
       setShowAdHocModal(false);
       router.push(`/dashboard/inventory/grn/${res.id}`);

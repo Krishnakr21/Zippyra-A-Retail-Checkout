@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { OfferTable, OfferForm, OfferPreviewPanel, OfferTableItem, OfferFormValues } from "@zippyra/ui";
+import { errorMessage } from "@zippyra/auth";
+import { retailerSession, useSignedInStaff } from "../../lib/session";
 
 export default function RetailerOffersPage() {
-  const storeId = "store-001";
+  const { store_id: storeId, role } = useSignedInStaff();
   const [offers, setOffers] = useState<OfferTableItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +18,7 @@ export default function RetailerOffersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/v1/cart/admin/offers?store_id=${storeId}`);
+      const res = await retailerSession.fetch(`/v1/cart/admin/offers?store_id=${storeId}`);
       if (res.ok) {
         const data = await res.json();
         setOffers(data.offers || []);
@@ -40,19 +42,16 @@ export default function RetailerOffersPage() {
       store_id: storeId, // Strictly store-scoped for store manager
     };
 
-    const res = await fetch("/v1/cart/admin/offers", {
+    const res = await retailerSession.fetch("/v1/cart/admin/offers", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-User-Role": "MANAGER",
-        "X-Store-ID": storeId,
       },
       body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Failed to create offer: HTTP ${res.status}`);
+      throw new Error(await errorMessage(res, `Failed to create offer: HTTP ${res.status}`));
     }
 
     setShowFormModal(false);
@@ -62,19 +61,16 @@ export default function RetailerOffersPage() {
   const handleEditSubmit = async (values: OfferFormValues) => {
     if (!editingOffer) return;
 
-    const res = await fetch(`/v1/cart/admin/offers/${editingOffer.id}`, {
+    const res = await retailerSession.fetch(`/v1/cart/admin/offers/${editingOffer.id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
-        "X-User-Role": "MANAGER",
-        "X-Store-ID": storeId,
       },
       body: JSON.stringify(values),
     });
 
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Failed to update offer: HTTP ${res.status}`);
+      throw new Error(await errorMessage(res, `Failed to update offer: HTTP ${res.status}`));
     }
 
     setEditingOffer(null);
@@ -83,37 +79,29 @@ export default function RetailerOffersPage() {
 
   const handleToggle = async (offer: OfferTableItem, isActive: boolean) => {
     try {
-      const res = await fetch(`/v1/cart/admin/offers/${offer.id}/toggle`, {
+      const res = await retailerSession.fetch(`/v1/cart/admin/offers/${offer.id}/toggle`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "MANAGER",
-          "X-Store-ID": storeId,
         },
         body: JSON.stringify({ is_active: isActive }),
       });
-      if (res.ok) {
-        fetchOffers();
-      }
-    } catch (err) {
-      console.error("Failed to toggle offer:", err);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      fetchOffers();
+    } catch (err: any) {
+      setError(`Failed to change the offer: ${err.message}`);
     }
   };
 
   const handleDelete = async (offer: OfferTableItem) => {
     try {
-      const res = await fetch(`/v1/cart/admin/offers/${offer.id}`, {
+      const res = await retailerSession.fetch(`/v1/cart/admin/offers/${offer.id}`, {
         method: "DELETE",
-        headers: {
-          "X-User-Role": "MANAGER",
-          "X-Store-ID": storeId,
-        },
       });
-      if (res.ok) {
-        fetchOffers();
-      }
-    } catch (err) {
-      console.error("Failed to delete offer:", err);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      fetchOffers();
+    } catch (err: any) {
+      setError(`Failed to delete the offer: ${err.message}`);
     }
   };
 
@@ -170,7 +158,7 @@ export default function RetailerOffersPage() {
           <OfferTable
             offers={offers}
             showScope={true}
-            userRole="MANAGER"
+            userRole={role}
             onEdit={(offer) => setEditingOffer(offer)}
             onToggle={handleToggle}
             onDelete={handleDelete}
@@ -180,7 +168,7 @@ export default function RetailerOffersPage() {
 
       {/* Live Preview Panel */}
       <section>
-        <OfferPreviewPanel storeId={storeId} />
+        <OfferPreviewPanel storeId={storeId} fetcher={retailerSession.fetch} />
       </section>
     </div>
   );
