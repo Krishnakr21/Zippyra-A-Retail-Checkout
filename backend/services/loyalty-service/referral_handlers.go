@@ -14,9 +14,6 @@ func extractUserID(r *http.Request) string {
 	if claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims); ok && claims != nil && claims.UserID != "" {
 		return claims.UserID
 	}
-	if claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims); ok && claims != nil && claims.UserID != "" {
-		return claims.UserID
-	}
 	return ""
 }
 

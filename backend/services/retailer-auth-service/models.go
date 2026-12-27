@@ -113,6 +113,7 @@ type StaffProfile struct {
 	Name      string `json:"name"`
 	Role      string `json:"role"`
 	StoreID   string `json:"store_id"`
+	ChainID   string `json:"chain_id"`
 	StoreName string `json:"store_name"`
 	HasPinSet bool   `json:"has_pin_set"`
 }

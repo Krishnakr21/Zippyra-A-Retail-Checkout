@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -147,5 +148,40 @@ func TestStoreScopeMismatch_ManagerStoreA_AttemptingActionsOnStoreB_Returns403(t
 
 	if wDeact.Code != http.StatusForbidden {
 		t.Fatalf("Deactivate staff: expected 403 Forbidden for Store Scope Mismatch, got %d", wDeact.Code)
+	}
+}
+
+func TestDeactivateStaff_NeedsAFreshLoginCode(t *testing.T) {
+	const secret = "dev-secret"
+	for name, c := range map[string]struct {
+		stepUpAt int64
+		want     int
+	}{
+		"code entered just now":    {time.Now().Unix(), http.StatusOK},
+		"code entered an hour ago": {time.Now().Add(-time.Hour).Unix(), http.StatusForbidden},
+		"signed in with a PIN":     {0, http.StatusForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := NewMemoryRepository()
+			authH := NewAuthHandler(repo, nil, nil, secret)
+			manager := &StaffMember{ID: "manager-1", StoreID: "store-1", ChainID: "chain-1", Phone: "+919876500010", Role: RoleManager, IsActive: true}
+			cashier := &StaffMember{ID: "cashier-1", StoreID: "store-1", ChainID: "chain-1", Phone: "+919876500011", Role: RoleCashier, IsActive: true}
+			_ = repo.CreateStaffMember(context.Background(), manager)
+			_ = repo.CreateStaffMember(context.Background(), cashier)
+
+			router := mux.NewRouter()
+			RegisterRoutes(router, NewStaffHandler(repo, secret), authH, nil, nil)
+			token, _, err := authH.issueTokens(manager, "sess-1", c.stepUpAt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest("DELETE", "/v1/retailer-auth/staff/"+cashier.ID, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if w.Code != c.want {
+				t.Errorf("got %d, want %d: %s", w.Code, c.want, w.Body)
+			}
+		})
 	}
 }

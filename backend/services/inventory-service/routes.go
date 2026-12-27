@@ -34,7 +34,7 @@ func RegisterRoutes(r *mux.Router, handler *InventoryHandler, internalHandler *I
 
 	// Staff / Manager / HQ endpoints (JWT protected)
 	apiSub := r.PathPrefix("/v1/inventory").Subrouter()
-	apiSub.Use(middleware.AuthMiddleware(jwtSecret))
+	apiSub.Use(middleware.AuthMiddleware(jwtSecret), middleware.RequireStoreAccess)
 
 	apiSub.HandleFunc("/stock", handler.GetStockHandler).Methods(http.MethodGet)
 	apiSub.HandleFunc("/low-stock", handler.GetLowStockHandler).Methods(http.MethodGet)
@@ -44,7 +44,7 @@ func RegisterRoutes(r *mux.Router, handler *InventoryHandler, internalHandler *I
 
 	// Internal SYSTEM JWT endpoints (called by warehouse-service)
 	internalSub := r.PathPrefix("/v1/inventory/internal").Subrouter()
-	internalSub.Use(middleware.AuthMiddleware(jwtSecret))
+	internalSub.Use(middleware.AuthMiddleware(jwtSecret), middleware.RequireSystem)
 
 	internalSub.HandleFunc("/apply-grn", internalHandler.ApplyGRNHandler).Methods(http.MethodPost)
 	internalSub.HandleFunc("/apply-transfer-out", internalHandler.ApplyTransferOutHandler).Methods(http.MethodPost)
