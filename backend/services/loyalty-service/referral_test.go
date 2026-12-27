@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,4 +158,21 @@ func TestReferralProgram(t *testing.T) {
 			t.Errorf("expected expired referral to NOT be rewarded")
 		}
 	})
+}
+
+func TestGenerateReferralCode_DoesNotRepeat(t *testing.T) {
+	if len(codeChars) != 32 {
+		t.Fatalf("codeChars must hold 32 characters, got %d", len(codeChars))
+	}
+	seen := map[string]bool{}
+	for i := 0; i < 1000; i++ {
+		code := generateReferralCode()
+		if len(code) != 8 || strings.Trim(code, codeChars) != "" {
+			t.Fatalf("unexpected referral code %q", code)
+		}
+		if seen[code] {
+			t.Fatalf("referral code %q was given out twice", code)
+		}
+		seen[code] = true
+	}
 }

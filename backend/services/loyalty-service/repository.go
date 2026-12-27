@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"fmt"
 	"time"
@@ -47,12 +48,16 @@ func (r *PostgresRepository) lockClause() string {
 	return " FOR UPDATE"
 }
 
-var codeChars = []rune("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+// codeChars leaves out I, O, 0 and 1, which are easy to misread. It holds exactly
+// 32 characters, so the low five bits of a random byte pick one evenly.
+const codeChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 func generateReferralCode() string {
-	b := make([]rune, 8)
+	b := make([]byte, 8)
+	// crypto/rand.Read never returns an error; it stops the program instead.
+	_, _ = rand.Read(b)
 	for i := range b {
-		b[i] = codeChars[time.Now().UnixNano()%int64(len(codeChars))]
+		b[i] = codeChars[b[i]&31]
 	}
 	return string(b)
 }
