@@ -30,7 +30,7 @@ func main() {
 
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "8015"
+		port = "8101"
 	}
 
 	logger.Info("audit-service listening on :%s", port)

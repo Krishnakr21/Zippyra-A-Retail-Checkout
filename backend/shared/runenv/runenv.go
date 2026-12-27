@@ -8,9 +8,13 @@ import (
 )
 
 // IsLocal reports whether the service runs locally. Deployments identify
-// themselves through ENVIRONMENT or APP_ENV (Kubernetes sets APP_ENV), so both
-// must be unset or name a local environment.
+// themselves through ENVIRONMENT or APP_ENV, so both must be unset or name a
+// local environment. Kubernetes sets KUBERNETES_SERVICE_HOST in every pod, which
+// covers a deployment that forgot to set either of them.
 func IsLocal() bool {
+	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+		return false
+	}
 	return isLocalName(os.Getenv("ENVIRONMENT")) && isLocalName(os.Getenv("APP_ENV"))
 }
 

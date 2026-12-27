@@ -28,7 +28,15 @@ func (h *AuditHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 		return nil, errors.New("missing authorization header")
 	}
 	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
-	return jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
+	claims, err := jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
+	if err != nil {
+		return nil, err
+	}
+	if claims.UserType != "ADMIN" || claims.AdminID == "" {
+		return nil, errors.New("administrator token required")
+	}
+	claims.UserID = claims.AdminID // recorded as the actor of each change
+	return claims, nil
 }
 
 // GET /v1/audit/kafka/dlq-topics

@@ -41,6 +41,14 @@ func (c *Claims) HasFreshStepUp(maxAge time.Duration) bool {
 	return elapsed >= 0 && elapsed <= maxAge
 }
 
+// IsPlatformAdmin reports whether the token belongs to a Zippyra administrator
+// who may change data. Tokens from admin-auth-service carry one of these roles;
+// SUPPORT is read-only.
+func (c *Claims) IsPlatformAdmin() bool {
+	return c != nil && c.UserType == "ADMIN" && c.AdminID != "" &&
+		(c.Role == "SUPER_ADMIN" || c.Role == "PLATFORM_ADMIN")
+}
+
 // devSecret is the fallback for local development. It is published in this
 // repository, so a token signed with it proves nothing outside a laptop.
 const devSecret = "zippyra-dev-jwt-secret-key-32bytes"
@@ -73,6 +81,14 @@ func SecretFromEnv() string {
 		return secret
 	}
 	return devSecret
+}
+
+// CheckSecret returns ErrInsecureSecret if a deployed service would sign with a
+// published key. Login services call it at startup, so a missing JWT_SECRET shows
+// up as one clear error instead of every login failing.
+func CheckSecret(secret string) error {
+	_, err := signingSecret(secret)
+	return err
 }
 
 // GenerateAccessToken creates a signed JWT access token.

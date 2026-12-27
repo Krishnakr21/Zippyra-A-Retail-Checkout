@@ -2,12 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	stderrors "errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
+	"github.com/zippyra/backend/shared/logger"
+	"github.com/zippyra/backend/shared/phoneotp"
 )
 
 type AuthHandler struct {
@@ -52,10 +55,11 @@ func (h *AuthHandler) HandleSendOTP(w http.ResponseWriter, r *http.Request) {
 			errors.WriteError(w, http.StatusForbidden, CodeStaffNotRegistered, "Staff member not registered or inactive", nil)
 			return
 		}
-		if err.Error() == "RATE_LIMIT_EXCEEDED" {
+		if stderrors.Is(err, phoneotp.ErrRateLimited) {
 			errors.WriteError(w, http.StatusTooManyRequests, errors.CodeRateLimitExceeded, "OTP send rate limit exceeded. Please try again later.", nil)
 			return
 		}
+		logger.Error("could not send login code to %s: %v", logger.MaskPhone(req.Phone), err)
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to send OTP", nil)
 		return
 	}
@@ -85,8 +89,17 @@ func (h *AuthHandler) HandleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 			errors.WriteError(w, http.StatusForbidden, CodeStaffNotRegistered, "Staff member not registered or inactive", nil)
 			return
 		}
-		if err.Error() == "TOO_MANY_ATTEMPTS" {
+		if stderrors.Is(err, phoneotp.ErrTooManyAttempts) {
 			errors.WriteError(w, http.StatusTooManyRequests, errors.CodeRateLimitExceeded, "Too many failed OTP attempts", nil)
+			return
+		}
+		if stderrors.Is(err, phoneotp.ErrExpired) {
+			errors.WriteError(w, http.StatusBadRequest, errors.CodeOTPExpired, "This code has expired. Request a new one.", nil)
+			return
+		}
+		if !stderrors.Is(err, phoneotp.ErrInvalid) {
+			logger.Error("could not check login code: %v", err)
+			errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to verify OTP", nil)
 			return
 		}
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeOTPInvalid, "Invalid OTP code", nil)

@@ -9,11 +9,14 @@ import (
 )
 
 func SetupRoutes(handler *AuditHandler) http.Handler {
-	mux := http.NewServeMux()
+	root := http.NewServeMux()
+	root.HandleFunc("/healthz/live", health.LiveHandler)
+	root.HandleFunc("/healthz/ready", health.ReadyHandler)
+	root.HandleFunc("/healthz/startup", health.StartupHandler)
 
-	mux.HandleFunc("/healthz/live", health.LiveHandler)
-	mux.HandleFunc("/healthz/ready", health.ReadyHandler)
-	mux.HandleFunc("/healthz/startup", health.StartupHandler)
+	// Everything else is for administrators.
+	mux := http.NewServeMux()
+	root.Handle("/v1/audit/", middleware.RequireAdmin(handler.jwtSecret)(mux))
 
 	mux.HandleFunc("/v1/audit/actions", handler.HandleListActions)
 
@@ -51,7 +54,7 @@ func SetupRoutes(handler *AuditHandler) http.Handler {
 		}
 	})
 
-	h := middleware.MaxBytesMiddleware(1048576)(mux)
+	h := middleware.MaxBytesMiddleware(1048576)(root)
 	h = middleware.CORSMiddleware(h)
 	h = middleware.RecoverMiddleware(h)
 

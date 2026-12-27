@@ -39,19 +39,22 @@ func NewAdminAuthHandler(repo Repository, googleVal GoogleTokenValidator, auditP
 	if secret == "" {
 		secret = "zippyra-dev-jwt-secret-key-32bytes"
 	}
-	domain := os.Getenv("ALLOWED_ADMIN_EMAIL_DOMAIN")
-	if domain == "" {
-		domain = "zippyra.com"
-	}
-	domain = strings.TrimPrefix(domain, "@")
-
 	return &AdminAuthHandler{
 		repo:          repo,
 		googleVal:     googleVal,
 		auditPub:      auditPub,
 		jwtSecret:     secret,
-		allowedDomain: domain,
+		allowedDomain: allowedAdminDomain(),
 	}
+}
+
+// allowedAdminDomain is the email domain administrators must belong to.
+func allowedAdminDomain() string {
+	domain := strings.TrimPrefix(strings.TrimSpace(os.Getenv("ALLOWED_ADMIN_EMAIL_DOMAIN")), "@")
+	if domain == "" {
+		return "zippyra.com"
+	}
+	return domain
 }
 
 func (h *AdminAuthHandler) getClaims(r *http.Request) *jwt.Claims {
@@ -231,7 +234,11 @@ func (h *AdminAuthHandler) HandleTOTPConfirm(w http.ResponseWriter, r *http.Requ
 		SessionID: sessionID,
 		StepUpAt:  now.Unix(),
 	}
-	accessToken, _ := jwt.GenerateToken(fullClaims, h.jwtSecret, 1*time.Hour)
+	accessToken, err := jwt.GenerateToken(fullClaims, h.jwtSecret, 1*time.Hour)
+	if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
+		return
+	}
 	rawRefresh, hashRefresh, _ := jwt.GenerateRefreshToken()
 	_ = hashRefresh
 
@@ -327,7 +334,11 @@ func (h *AdminAuthHandler) HandleTOTPVerify(w http.ResponseWriter, r *http.Reque
 		SessionID: sessionID,
 		StepUpAt:  now.Unix(),
 	}
-	accessToken, _ := jwt.GenerateToken(fullClaims, h.jwtSecret, 1*time.Hour)
+	accessToken, err := jwt.GenerateToken(fullClaims, h.jwtSecret, 1*time.Hour)
+	if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
+		return
+	}
 	rawRefresh, _, _ := jwt.GenerateRefreshToken()
 
 	if h.auditPub != nil {
@@ -414,7 +425,11 @@ func (h *AdminAuthHandler) HandleStepUp(w http.ResponseWriter, r *http.Request) 
 		SessionID: claims.SessionID,
 		StepUpAt:  now.Unix(),
 	}
-	accessToken, _ := jwt.GenerateToken(freshClaims, h.jwtSecret, 1*time.Hour)
+	accessToken, err := jwt.GenerateToken(freshClaims, h.jwtSecret, 1*time.Hour)
+	if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
+		return
+	}
 
 	if h.auditPub != nil {
 		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
@@ -445,22 +460,34 @@ func (h *AdminAuthHandler) HandleRefresh(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// The tokens handed out between Google sign-in and the 2FA code must not be
+	// exchangeable for a full session here.
 	claims := h.getClaims(r)
-	if claims == nil {
-		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Valid token required for refresh context", nil)
+	if claims == nil || claims.UserType != "ADMIN" {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "ADMIN token required for refresh", nil)
+		return
+	}
+
+	admin, err := h.repo.GetAdminByID(r.Context(), claims.AdminID)
+	if err != nil || !admin.IsActive {
+		errors.WriteError(w, http.StatusForbidden, CodeAdminNotRegistered, "Admin user not found", nil)
 		return
 	}
 
 	// Preserves OLD step_up_at from current claims
 	freshClaims := &jwt.Claims{
-		AdminID:   claims.AdminID,
-		Email:     claims.Email,
-		Role:      claims.Role,
+		AdminID:   admin.ID,
+		Email:     admin.Email,
+		Role:      admin.Role,
 		UserType:  "ADMIN",
 		SessionID: claims.SessionID,
 		StepUpAt:  claims.StepUpAt,
 	}
-	newAccessToken, _ := jwt.GenerateToken(freshClaims, h.jwtSecret, 1*time.Hour)
+	newAccessToken, err := jwt.GenerateToken(freshClaims, h.jwtSecret, 1*time.Hour)
+	if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
+		return
+	}
 	newRefresh, _, _ := jwt.GenerateRefreshToken()
 
 	w.Header().Set("Content-Type", "application/json")

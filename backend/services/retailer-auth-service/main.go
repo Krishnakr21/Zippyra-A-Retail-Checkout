@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -10,32 +11,38 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/db"
+	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
 	"github.com/zippyra/backend/shared/middleware"
-	"github.com/zippyra/backend/shared/redis"
-	"github.com/zippyra/backend/shared/sms"
+	"github.com/zippyra/backend/shared/phoneotp"
+	"github.com/zippyra/backend/shared/runenv"
 )
 
 func main() {
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "zippyra-dev-jwt-secret-key-32bytes"
+	jwtSecret := jwt.SecretFromEnv()
+	if err := jwt.CheckSecret(jwtSecret); err != nil {
+		log.Fatal(err)
 	}
 
+	var repo Repository
+	healthy := func() bool { return true }
 	dbConn, err := db.ConnectDB(os.Getenv("DATABASE_URL"))
-	if err != nil {
-		logger.Error("Database connection failed: %v", err)
+	if err == nil {
+		defer dbConn.Close()
+		repo = NewPostgresRepository(dbConn)
+		healthy = func() bool { return dbConn.PingContext(context.Background()) == nil }
+	} else if runenv.IsLocal() {
+		logger.Warn("Database unavailable, starting with MemoryRepository fallback")
+		repo = NewMemoryRepository()
+	} else {
+		log.Fatalf("Database unavailable: %v", err)
 	}
-	defer dbConn.Close()
 
-	redisClient, err := redis.ConnectRedis(os.Getenv("REDIS_URL"))
+	codes, err := phoneotp.NewFromEnv("staff")
 	if err != nil {
-		logger.Warn("Redis connection failed: %v", err)
+		log.Fatal(err)
 	}
-
-	repo := NewPostgresRepository(dbConn)
-	smsSender := sms.NewTwilioSmsSender()
-	otpSvc := NewOTPService(repo, redisClient, smsSender)
+	otpSvc := NewOTPService(repo, codes)
 	pinSvc := NewPINService(repo)
 	shiftSvc := NewShiftService(repo)
 
@@ -44,9 +51,7 @@ func main() {
 	shiftH := NewShiftHandler(shiftSvc, jwtSecret)
 
 	router := mux.NewRouter()
-	RegisterRoutes(router, staffH, authH, shiftH, func() bool {
-		return dbConn.PingContext(context.Background()) == nil
-	})
+	RegisterRoutes(router, staffH, authH, shiftH, healthy)
 
 	handler := middleware.MaxBytesMiddleware(1048576)(router)
 	handler = middleware.CORSMiddleware(handler)
@@ -54,7 +59,7 @@ func main() {
 
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "8090"
+		port = "8094"
 	}
 
 	srv := &http.Server{
