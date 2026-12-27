@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 	"time"
@@ -59,7 +60,7 @@ func (s *OTPService) SendOTP(ctx context.Context, phone, ip string) error {
 	staff, err := s.repo.GetStaffByPhone(ctx, phone)
 	if err != nil || staff == nil || !staff.IsActive {
 		// Deliberately vague error externally - zero calls to SmsSender
-		return fmt.Errorf(CodeStaffNotRegistered)
+		return errors.New(CodeStaffNotRegistered)
 	}
 
 	// Generate 6-digit OTP via crypto/rand
@@ -90,7 +91,7 @@ func (s *OTPService) SendOTP(ctx context.Context, phone, ip string) error {
 func (s *OTPService) VerifyOTP(ctx context.Context, phone, otpCode string) (*StaffMember, error) {
 	staff, err := s.repo.GetStaffByPhone(ctx, phone)
 	if err != nil || staff == nil || !staff.IsActive {
-		return nil, fmt.Errorf(CodeStaffNotRegistered)
+		return nil, errors.New(CodeStaffNotRegistered)
 	}
 
 	if s.redis != nil {

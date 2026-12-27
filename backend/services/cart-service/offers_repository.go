@@ -727,7 +727,6 @@ func (m *MemoryOfferRepository) RecordCouponRedemption(ctx context.Context, coup
 	return nil
 }
 
-
 func (m *MemoryOfferRepository) GetStoreIDsForChain(ctx context.Context, chainID string) ([]string, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -776,14 +775,16 @@ func (p *PostgresOfferRepository) GetCouponByCode(ctx context.Context, chainID, 
 func (p *PostgresOfferRepository) ListCoupons(ctx context.Context, chainID string, storeID *string, includeInactive bool) ([]*Coupon, error) {
 	query := `SELECT id, chain_id, store_id, code, discount_type, discount_value, min_cart_value_paise, max_uses, max_uses_per_customer, current_use_count, active_from, active_until, is_active, created_by, created_at, updated_at
 			  FROM coupons WHERE chain_id = $1`
+	args := []interface{}{chainID}
 	if !includeInactive {
 		query += ` AND is_active = true`
 	}
 	if storeID != nil && *storeID != "" {
-		query += fmt.Sprintf(" AND (store_id IS NULL OR store_id = '%s')", *storeID)
+		args = append(args, *storeID)
+		query += " AND (store_id IS NULL OR store_id = $2)"
 	}
 
-	rows, err := p.db.QueryContext(ctx, query, chainID)
+	rows, err := p.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

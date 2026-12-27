@@ -19,26 +19,30 @@ import (
 
 // ── GSTIN / state helpers (kept here for self-manage validation) ─────────────
 
+//nolint:unused // used by validateGSTINAndState
 var stateToGSTINPrefix = map[string]string{
 	"JAMMU AND KASHMIR": "01", "JK": "01",
-	"HIMACHAL PRADESH":  "02", "HP": "02",
-	"PUNJAB":            "03", "PB": "03",
-	"CHANDIGARH":        "04", "CH": "04",
-	"UTTARAKHAND":       "05", "UK": "05",
-	"HARYANA":           "06", "HR": "06",
-	"DELHI":             "07", "DL": "07",
-	"RAJASTHAN":         "08", "RJ": "08",
-	"UTTAR PRADESH":     "09", "UP": "09",
-	"BIHAR":             "10", "BR": "10",
-	"WEST BENGAL":       "19", "WB": "19",
-	"GUJARAT":           "24", "GJ": "24",
-	"MAHARASHTRA":       "27", "MH": "27",
-	"KARNATAKA":         "29", "KA": "29",
-	"TAMIL NADU":        "33", "TN": "33",
-	"TELANGANA":         "36", "TG": "36", "TS": "36",
-	"ANDHRA PRADESH":    "37", "AP": "37",
+	"HIMACHAL PRADESH": "02", "HP": "02",
+	"PUNJAB": "03", "PB": "03",
+	"CHANDIGARH": "04", "CH": "04",
+	"UTTARAKHAND": "05", "UK": "05",
+	"HARYANA": "06", "HR": "06",
+	"DELHI": "07", "DL": "07",
+	"RAJASTHAN": "08", "RJ": "08",
+	"UTTAR PRADESH": "09", "UP": "09",
+	"BIHAR": "10", "BR": "10",
+	"WEST BENGAL": "19", "WB": "19",
+	"GUJARAT": "24", "GJ": "24",
+	"MAHARASHTRA": "27", "MH": "27",
+	"KARNATAKA": "29", "KA": "29",
+	"TAMIL NADU": "33", "TN": "33",
+	"TELANGANA": "36", "TG": "36", "TS": "36",
+	"ANDHRA PRADESH": "37", "AP": "37",
 }
 
+// TODO: not called yet, so store GSTINs are saved without this check.
+//
+//nolint:unused // kept until store create/update calls it
 func validateGSTINAndState(gstin, state string) (string, string) {
 	if gstin == "" {
 		return "", ""

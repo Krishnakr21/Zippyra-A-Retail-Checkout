@@ -13,6 +13,7 @@ import (
 
 	"github.com/gorilla/mux"
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -68,7 +69,7 @@ func TestFeedbackService(t *testing.T) {
 		})
 
 		req := httptest.NewRequest(http.MethodPost, "/v1/support/feedback", bytes.NewReader(reqBody))
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		router.ServeHTTP(rr, req)
@@ -92,7 +93,7 @@ func TestFeedbackService(t *testing.T) {
 		})
 
 		req := httptest.NewRequest(http.MethodPost, "/v1/support/feedback", bytes.NewReader(reqBody))
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		router.ServeHTTP(rr, req)
@@ -114,7 +115,7 @@ func TestFeedbackService(t *testing.T) {
 
 		var resp struct {
 			Feedbacks []*FeedbackSubmission `json:"feedbacks"`
-			Total     int                  `json:"total"`
+			Total     int                   `json:"total"`
 		}
 		if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
 			t.Fatalf("failed to decode list response: %v", err)

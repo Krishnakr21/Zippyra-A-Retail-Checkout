@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
@@ -31,12 +32,12 @@ func NewAuthHandler(repo Repository) *AuthHandler {
 }
 
 func (h *AuthHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}

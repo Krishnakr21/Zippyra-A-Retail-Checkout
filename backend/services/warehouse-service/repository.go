@@ -140,6 +140,7 @@ func (r *PostgresRepository) ListPOs(ctx context.Context, storeID, status string
 
 	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT %d OFFSET %d", limit, offset)
 
+	// #nosec G701 -- only fixed SQL and numbered placeholders are concatenated; values are bound as args
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list purchase orders: %w", err)

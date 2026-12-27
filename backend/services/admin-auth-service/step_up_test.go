@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pquerna/otp/totp"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -44,7 +45,7 @@ func TestStepUp_ValidCode_IssuesFreshStepUpAt(t *testing.T) {
 	body, _ := json.Marshal(StepUpRequest{Code: code})
 
 	req := httptest.NewRequest("POST", "/v1/admin-auth/step-up", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", oldClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, oldClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleStepUp(w, req)
@@ -82,7 +83,7 @@ func TestRefresh_PreservesOldStepUpAt(t *testing.T) {
 
 	body, _ := json.Marshal(RefreshRequest{RefreshToken: "mock-refresh-token"})
 	req := httptest.NewRequest("POST", "/v1/admin-auth/refresh", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 	w := httptest.NewRecorder()
 
 	handler.HandleRefresh(w, req)

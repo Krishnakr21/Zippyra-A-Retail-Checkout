@@ -158,7 +158,9 @@ func (r *PostgresRepository) ReservePointsTx(ctx context.Context, userID string,
 	}
 
 	var balance, reserved int64
+	// #nosec G202 -- only the constant FOR UPDATE clause is appended; values are bound as args
 	queryReserve := `SELECT points_balance, points_reserved FROM loyalty_accounts WHERE user_id = $1` + r.lockClause()
+	// #nosec G701 -- only fixed SQL and numbered placeholders are concatenated; values are bound as args
 	err = tx.QueryRowContext(ctx, queryReserve, userID).Scan(&balance, &reserved)
 	if err != nil {
 		return false, 0, fmt.Errorf("failed to lock loyalty account: %w", err)
@@ -213,7 +215,9 @@ func (r *PostgresRepository) CommitPointsTx(ctx context.Context, userID string, 
 	}
 
 	var reserved int64
+	// #nosec G202 -- only the constant FOR UPDATE clause is appended; values are bound as args
 	queryCommit := `SELECT points_reserved FROM loyalty_accounts WHERE user_id = $1` + r.lockClause()
+	// #nosec G701 -- only fixed SQL and numbered placeholders are concatenated; values are bound as args
 	err = tx.QueryRowContext(ctx, queryCommit, userID).Scan(&reserved)
 	if err != nil {
 		return false, fmt.Errorf("failed to lock loyalty account: %w", err)
@@ -264,7 +268,9 @@ func (r *PostgresRepository) ReleasePointsTx(ctx context.Context, userID string,
 	}
 
 	var balance, reserved int64
+	// #nosec G202 -- only the constant FOR UPDATE clause is appended; values are bound as args
 	queryRelease := `SELECT points_balance, points_reserved FROM loyalty_accounts WHERE user_id = $1` + r.lockClause()
+	// #nosec G701 -- only fixed SQL and numbered placeholders are concatenated; values are bound as args
 	err = tx.QueryRowContext(ctx, queryRelease, userID).Scan(&balance, &reserved)
 	if err != nil {
 		return false, 0, fmt.Errorf("failed to lock loyalty account: %w", err)
@@ -333,6 +339,7 @@ func (r *PostgresRepository) EarnPointsTx(ctx context.Context, orderID, userID s
 
 	var balance, lifetime int64
 	var oldTier string
+	// #nosec G202 -- only the constant FOR UPDATE clause is appended; values are bound as args
 	queryEarn := `
 		SELECT points_balance, lifetime_points_earned, tier
 		FROM loyalty_accounts
@@ -444,6 +451,7 @@ func (r *PostgresRepository) ReversePointsTx(ctx context.Context, orderID, userI
 	}
 
 	var balance int64
+	// #nosec G202 -- only the constant FOR UPDATE clause is appended; values are bound as args
 	queryReverse := `SELECT points_balance FROM loyalty_accounts WHERE user_id = $1` + r.lockClause()
 	err = tx.QueryRowContext(ctx, queryReverse, userID).Scan(&balance)
 	if err != nil {
@@ -675,6 +683,7 @@ func (r *PostgresRepository) ProcessFirstOrderReferralReward(ctx context.Context
 	}
 	defer tx.Rollback()
 
+	// #nosec G202 -- only the constant FOR UPDATE clause is appended; values are bound as args
 	query := `
 		SELECT id, referrer_user_id, referral_code, expires_at
 		FROM referral_events

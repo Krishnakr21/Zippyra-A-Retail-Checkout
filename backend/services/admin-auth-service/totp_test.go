@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pquerna/otp/totp"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -50,7 +51,7 @@ func TestTOTPFlow_FirstLoginToFullToken_Success(t *testing.T) {
 	// 3. Initiate TOTP Setup with setup_token
 	setupClaims, _ := jwt.ParseAndVerifyToken(setupToken, handler.jwtSecret)
 	reqSetup := httptest.NewRequest("POST", "/v1/admin-auth/totp/setup", nil)
-	reqSetup = reqSetup.WithContext(context.WithValue(reqSetup.Context(), "user_claims", setupClaims))
+	reqSetup = reqSetup.WithContext(context.WithValue(reqSetup.Context(), ctxkeys.UserClaims, setupClaims))
 	wSetup := httptest.NewRecorder()
 	handler.HandleTOTPSetup(wSetup, reqSetup)
 
@@ -71,7 +72,7 @@ func TestTOTPFlow_FirstLoginToFullToken_Success(t *testing.T) {
 	// 5. Confirm TOTP
 	bodyConfirm, _ := json.Marshal(TOTPConfirmRequest{Code: code})
 	reqConfirm := httptest.NewRequest("POST", "/v1/admin-auth/totp/confirm", bytes.NewReader(bodyConfirm))
-	reqConfirm = reqConfirm.WithContext(context.WithValue(reqConfirm.Context(), "user_claims", setupClaims))
+	reqConfirm = reqConfirm.WithContext(context.WithValue(reqConfirm.Context(), ctxkeys.UserClaims, setupClaims))
 	wConfirm := httptest.NewRecorder()
 	handler.HandleTOTPConfirm(wConfirm, reqConfirm)
 
@@ -123,7 +124,7 @@ func TestTOTPVerify_WrongCode5Times_LocksAccount(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		bodyWrong, _ := json.Marshal(TOTPVerifyRequest{Code: "000000"})
 		req := httptest.NewRequest("POST", "/v1/admin-auth/totp/verify", bytes.NewReader(bodyWrong))
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", verifyClaims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, verifyClaims))
 		w := httptest.NewRecorder()
 		handler.HandleTOTPVerify(w, req)
 
@@ -135,7 +136,7 @@ func TestTOTPVerify_WrongCode5Times_LocksAccount(t *testing.T) {
 	// 5th wrong attempt -> 429 TOTP_LOCKED
 	bodyFifth, _ := json.Marshal(TOTPVerifyRequest{Code: "000000"})
 	reqFifth := httptest.NewRequest("POST", "/v1/admin-auth/totp/verify", bytes.NewReader(bodyFifth))
-	reqFifth = reqFifth.WithContext(context.WithValue(reqFifth.Context(), "user_claims", verifyClaims))
+	reqFifth = reqFifth.WithContext(context.WithValue(reqFifth.Context(), ctxkeys.UserClaims, verifyClaims))
 	wFifth := httptest.NewRecorder()
 	handler.HandleTOTPVerify(wFifth, reqFifth)
 
@@ -146,7 +147,7 @@ func TestTOTPVerify_WrongCode5Times_LocksAccount(t *testing.T) {
 	// 6th attempt while locked -> 429 TOTP_LOCKED
 	bodySixth, _ := json.Marshal(TOTPVerifyRequest{Code: "000000"})
 	reqSixth := httptest.NewRequest("POST", "/v1/admin-auth/totp/verify", bytes.NewReader(bodySixth))
-	reqSixth = reqSixth.WithContext(context.WithValue(reqSixth.Context(), "user_claims", verifyClaims))
+	reqSixth = reqSixth.WithContext(context.WithValue(reqSixth.Context(), ctxkeys.UserClaims, verifyClaims))
 	wSixth := httptest.NewRecorder()
 	handler.HandleTOTPVerify(wSixth, reqSixth)
 

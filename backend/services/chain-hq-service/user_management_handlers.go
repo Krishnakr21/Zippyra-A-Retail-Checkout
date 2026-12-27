@@ -2,12 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/zippyra/backend/shared/logger"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/audit"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/validator"
@@ -26,12 +28,12 @@ func NewUserManagementHandler(repo Repository, auditPub *audit.Publisher) *UserM
 }
 
 func (h *UserManagementHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
@@ -83,7 +85,7 @@ func (h *UserManagementHandler) HandleInviteUser(w http.ResponseWriter, r *http.
 	}
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       callerID,
 			ActionType:    "chain_hq.user_invited",
 			TargetType:    "chain_hq_user",
@@ -91,7 +93,9 @@ func (h *UserManagementHandler) HandleInviteUser(w http.ResponseWriter, r *http.
 			SourceService: "chain-hq-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"chain_id": chainID, "role": user.Role, "phone": user.Phone},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -144,7 +148,7 @@ func (h *UserManagementHandler) HandleDeactivateUser(w http.ResponseWriter, r *h
 	_ = h.repo.RevokeUserSessions(r.Context(), targetID)
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       claims.UserID,
 			ActionType:    "chain_hq.user_deactivated",
 			TargetType:    "chain_hq_user",
@@ -152,7 +156,9 @@ func (h *UserManagementHandler) HandleDeactivateUser(w http.ResponseWriter, r *h
 			SourceService: "chain-hq-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"chain_id": claims.ChainID},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -199,7 +205,7 @@ func (h *UserManagementHandler) HandleAdminProvisionOwner(w http.ResponseWriter,
 	}
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       adminID,
 			ActionType:    "chain_hq.owner_provisioned",
 			TargetType:    "chain_hq_user",
@@ -207,7 +213,9 @@ func (h *UserManagementHandler) HandleAdminProvisionOwner(w http.ResponseWriter,
 			SourceService: "chain-hq-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"chain_id": req.ChainID, "phone": req.Phone},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/google/uuid"
+	"github.com/gorilla/mux"
 	"github.com/redis/go-redis/v9"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/validator"
@@ -117,20 +117,20 @@ func (h *OfferAdminHandler) CreateOfferHandler(w http.ResponseWriter, r *http.Re
 	}
 
 	offer := &Offer{
-		ID:                 uuid.New().String(),
-		ChainID:            chainID,
-		StoreID:            req.StoreID,
-		Type:               req.Type,
-		AppliesTo:          req.AppliesTo,
-		TargetIDs:          req.TargetIDs,
-		RuleConfig:         req.RuleConfig,
+		ID:                uuid.New().String(),
+		ChainID:           chainID,
+		StoreID:           req.StoreID,
+		Type:              req.Type,
+		AppliesTo:         req.AppliesTo,
+		TargetIDs:         req.TargetIDs,
+		RuleConfig:        req.RuleConfig,
 		MinCartValuePaise: req.MinCartValuePaise,
 		MaxDiscountPaise:  req.MaxDiscountPaise,
-		Priority:           priority,
-		ActiveFrom:         activeFrom,
-		ActiveUntil:        req.ActiveUntil,
-		IsActive:           true,
-		CreatedBy:          claims.UserID,
+		Priority:          priority,
+		ActiveFrom:        activeFrom,
+		ActiveUntil:       req.ActiveUntil,
+		IsActive:          true,
+		CreatedBy:         claims.UserID,
 	}
 
 	if err := h.repo.CreateOffer(r.Context(), offer); err != nil {
@@ -384,6 +384,7 @@ func (h *OfferAdminHandler) PreviewCompiledRulesHandler(w http.ResponseWriter, r
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
+	// #nosec G705 -- body is JSON compiled by this service and served as application/json
 	_, _ = w.Write([]byte(val))
 }
 

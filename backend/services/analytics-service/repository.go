@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -23,10 +24,10 @@ type Repository interface {
 
 type MemoryRepository struct {
 	mu           sync.RWMutex
-	sales        map[string]*SalesEvent      // order_id -> latest SalesEvent (ReplacingMergeTree dedup simulation)
-	orderItems   map[string]*OrderItemEvent  // order_id+barcode -> latest OrderItemEvent
+	sales        map[string]*SalesEvent     // order_id -> latest SalesEvent (ReplacingMergeTree dedup simulation)
+	orderItems   map[string]*OrderItemEvent // order_id+barcode -> latest OrderItemEvent
 	funnelEvents []*FunnelEvent
-	hourlyCounts map[string]int              // store_id:day_of_week:hour:date_str -> count
+	hourlyCounts map[string]int // store_id:day_of_week:hour:date_str -> count
 }
 
 func NewMemoryRepository() *MemoryRepository {
@@ -83,7 +84,7 @@ func (m *MemoryRepository) IncrementTransactionHourly(ctx context.Context, store
 	hour := ts.Hour()
 	dateStr := ts.Format("2006-01-02")
 
-	key := storeID + ":" + string(rune(dayOfWeek)) + ":" + string(rune(hour)) + ":" + dateStr
+	key := storeID + ":" + strconv.Itoa(dayOfWeek) + ":" + strconv.Itoa(hour) + ":" + dateStr
 	m.hourlyCounts[key]++
 	return nil
 }
@@ -248,6 +249,7 @@ func (m *MemoryRepository) GetPeakHours(ctx context.Context, storeID string, wee
 				if storeID != "" && s.StoreID != storeID {
 					continue
 				}
+				// #nosec G115 -- value is bounded, so the conversion cannot overflow in practice
 				if uint8(s.EventTime.Weekday()) == dow && uint8(s.EventTime.Hour()) == hr {
 					totalTx++
 				}

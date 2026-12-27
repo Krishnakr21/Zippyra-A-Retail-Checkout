@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -21,18 +22,18 @@ func TestDeviceSessionsManagement(t *testing.T) {
 	router.HandleFunc("/v1/auth/sessions", handler.HandleRevokeAllOtherSessions).Methods(http.MethodDelete)
 	router.HandleFunc("/v1/auth/sessions/{id}", handler.HandleRevokeSessionByID).Methods(http.MethodDelete)
 
-	user, _ := repo.CreateUserWithPhone(nil, "+919999988888")
+	user, _ := repo.CreateUserWithPhone(context.Background(), "+919999988888")
 
 	// Issue 3 sessions: session-1 (current), session-2, session-3
-	token1, _, _ := issueSession(nil, repo, user, "device-1", "iPhone 14", jwtSecret)
+	token1, _, _ := issueSession(context.Background(), repo, user, "device-1", "iPhone 14", jwtSecret)
 	claims1, _ := jwt.ParseAndVerifyToken(token1, jwtSecret)
 	currentSessionID := claims1.SessionID
 
-	token2, _, _ := issueSession(nil, repo, user, "device-2", "Pixel 7", jwtSecret)
+	token2, _, _ := issueSession(context.Background(), repo, user, "device-2", "Pixel 7", jwtSecret)
 	claims2, _ := jwt.ParseAndVerifyToken(token2, jwtSecret)
 	session2ID := claims2.SessionID
 
-	_, _, _ = issueSession(nil, repo, user, "device-3", "iPad Air", jwtSecret)
+	_, _, _ = issueSession(context.Background(), repo, user, "device-3", "iPad Air", jwtSecret)
 
 	t.Run("GET /v1/auth/sessions lists active user sessions with is_current flag", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/v1/auth/sessions", nil)
@@ -96,7 +97,7 @@ func TestDeviceSessionsManagement(t *testing.T) {
 			t.Fatalf("expected 200 OK, got %d: %s", rr.Code, rr.Body.String())
 		}
 
-		sessions, _ := repo.GetUserSessions(nil, user.ID)
+		sessions, _ := repo.GetUserSessions(context.Background(), user.ID)
 		for _, s := range sessions {
 			if s.ID == session2ID {
 				t.Errorf("session2 should have been removed from active sessions")
@@ -115,7 +116,7 @@ func TestDeviceSessionsManagement(t *testing.T) {
 			t.Fatalf("expected 200 OK, got %d: %s", rr.Code, rr.Body.String())
 		}
 
-		sessions, _ := repo.GetUserSessions(nil, user.ID)
+		sessions, _ := repo.GetUserSessions(context.Background(), user.ID)
 		if len(sessions) != 1 {
 			t.Fatalf("expected only 1 session remaining (current), got %d", len(sessions))
 		}
