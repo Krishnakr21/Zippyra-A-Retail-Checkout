@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -246,6 +248,12 @@ func TestConcurrentReserve_OverflowProtection(t *testing.T) {
 			defer wg.Done()
 			idemKey := "reserve:race-" + string(rune('A'+idx))
 			res, _, err := repo.ReservePointsTx(ctx, userID, 100, idemKey)
+			// SQLite answers "locked" where Postgres would wait for the row, so
+			// try again until the call gets a real answer.
+			for try := 0; err != nil && strings.Contains(err.Error(), "locked") && try < 1000; try++ {
+				time.Sleep(time.Millisecond)
+				res, _, err = repo.ReservePointsTx(ctx, userID, 100, idemKey)
+			}
 			mu.Lock()
 			if err == nil && res {
 				successCount++
