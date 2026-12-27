@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -35,11 +36,7 @@ func (h *ChainHandler) getClaims(r *http.Request) *jwt.Claims {
 			return claims
 		}
 	}
-	return &jwt.Claims{
-		UserID:   r.Header.Get("X-User-ID"),
-		UserType: r.Header.Get("X-User-Type"),
-		Role:     r.Header.Get("X-User-Role"),
-	}
+	return devauth.HeaderClaims(r)
 }
 
 func (h *ChainHandler) requireAdmin(r *http.Request) *jwt.Claims {

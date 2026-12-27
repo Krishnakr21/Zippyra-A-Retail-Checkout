@@ -9,7 +9,7 @@ import (
 func TestCouponScope_ValidationBoundsAndFanOut(t *testing.T) {
 	repo := NewMemoryOfferRepository()
 	compiler := NewCouponCompiler(nil) // nil = no Redis in unit tests
-	adminH := NewCouponAdminHandler(repo, compiler)
+	adminH := NewCouponAdminHandler(repo, compiler, "")
 
 	// 1. Percent OFF bounds check (Must be 1–90)
 	err1 := adminH.validateCouponRules("PERCENT_OFF", 95.0, 1, nil, nil)

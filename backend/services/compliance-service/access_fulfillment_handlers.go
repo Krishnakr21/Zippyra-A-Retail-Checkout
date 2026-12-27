@@ -3,18 +3,19 @@ package main
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"github.com/gorilla/mux"
 )
 
 type AccessFulfillmentHandler struct {
-	manager *AccessExportManager
+	manager   *AccessExportManager
+	jwtSecret string
 }
 
-func NewAccessFulfillmentHandler(manager *AccessExportManager) *AccessFulfillmentHandler {
+func NewAccessFulfillmentHandler(manager *AccessExportManager, jwtSecret string) *AccessFulfillmentHandler {
 	return &AccessFulfillmentHandler{
-		manager: manager,
+		manager:   manager,
+		jwtSecret: jwtSecret,
 	}
 }
 
@@ -23,8 +24,8 @@ func (h *AccessFulfillmentHandler) HandleProcessAccessRequest(w http.ResponseWri
 	vars := mux.Vars(r)
 	requestID := vars["id"]
 
-	userType := extractUserTypeFromReq(r)
-	if userType != "ADMIN" && userType != "SUPER_ADMIN" {
+	claims, err := claimsFromRequest(r, h.jwtSecret)
+	if err != nil || !isPlatformAdmin(claims) {
 		writeJSONError(w, http.StatusForbidden, "FORBIDDEN", "Only ADMIN role can initiate DPDP access export fulfillment")
 		return
 	}
@@ -49,13 +50,13 @@ func (h *AccessFulfillmentHandler) HandleDownloadAccessExport(w http.ResponseWri
 	vars := mux.Vars(r)
 	requestID := vars["dpdp_request_id"]
 
-	requestingUserID := extractUserID(r.Context())
-	if requestingUserID == "" {
+	claims, err := claimsFromRequest(r, h.jwtSecret)
+	if err != nil || claims.UserID == "" {
 		writeJSONError(w, http.StatusUnauthorized, "UNAUTHORIZED", "Missing user authentication claims")
 		return
 	}
 
-	export, err := h.manager.GetAccessExportForDownload(r.Context(), requestID, requestingUserID, r)
+	export, err := h.manager.GetAccessExportForDownload(r.Context(), requestID, claims.UserID, r)
 	if err != nil {
 		switch err {
 		case ErrExportNotYours:
@@ -77,28 +78,6 @@ func (h *AccessFulfillmentHandler) HandleDownloadAccessExport(w http.ResponseWri
 
 	// 302 Redirect to presigned S3 download URL
 	http.Redirect(w, r, *export.DownloadURL, http.StatusFound)
-}
-
-func extractUserTypeFromReq(r *http.Request) string {
-	role := r.Header.Get("X-User-Role")
-	if role != "" {
-		return strings.ToUpper(role)
-	}
-	return "CUSTOMER"
-}
-
-func extractUserID(ctx interface{}) string {
-	if val := ctx; val != nil {
-		if claims, ok := val.(map[string]interface{}); ok {
-			if uid, ok := claims["user_id"].(string); ok {
-				return uid
-			}
-			if sub, ok := claims["sub"].(string); ok {
-				return sub
-			}
-		}
-	}
-	return ""
 }
 
 func writeJSONError(w http.ResponseWriter, status int, code, message string) {

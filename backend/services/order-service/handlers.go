@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zippyra/backend/shared/devauth"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 
@@ -36,18 +37,11 @@ func NewOrderHandler(repo Repository, exitTokenSvc ExitTokenService, invoiceSvc 
 func (h *OrderHandler) extractAuthClaims(r *http.Request) (*jwt.Claims, error) {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		userID := r.Header.Get("X-User-ID")
-		role := r.Header.Get("X-User-Role")
-		storeID := r.Header.Get("X-Store-ID")
-		if userID != "" {
-			if role == "" {
-				role = RoleCustomer
+		if claims := devauth.HeaderClaims(r); claims != nil && claims.UserID != "" {
+			if claims.Role == "" {
+				claims.Role = RoleCustomer
 			}
-			return &jwt.Claims{
-				UserID:  userID,
-				Role:    role,
-				StoreID: storeID,
-			}, nil
+			return claims, nil
 		}
 		return nil, fmt.Errorf("missing authorization header")
 	}

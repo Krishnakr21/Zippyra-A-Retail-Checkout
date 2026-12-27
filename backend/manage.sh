@@ -11,6 +11,9 @@ cmd=$1
 case $cmd in
   start-all)
     echo "=== Starting Zippyra Microservices ==="
+    # Local only: lets the web apps name the caller in X-User-* headers.
+    # Services ignore it when ENVIRONMENT or APP_ENV names a deployment.
+    export ALLOW_INSECURE_DEV_AUTH="${ALLOW_INSECURE_DEV_AUTH:-true}"
     mkdir -p "$BIN_DIR" "$LOG_DIR"
     > "$PID_FILE"
 

@@ -12,12 +12,13 @@ import (
 )
 
 type CouponAdminHandler struct {
-	repo     OfferRepository
-	compiler *CouponCompiler
+	repo      OfferRepository
+	compiler  *CouponCompiler
+	jwtSecret string
 }
 
-func NewCouponAdminHandler(repo OfferRepository, compiler *CouponCompiler) *CouponAdminHandler {
-	return &CouponAdminHandler{repo: repo, compiler: compiler}
+func NewCouponAdminHandler(repo OfferRepository, compiler *CouponCompiler, jwtSecret string) *CouponAdminHandler {
+	return &CouponAdminHandler{repo: repo, compiler: compiler, jwtSecret: jwtSecret}
 }
 
 func (h *CouponAdminHandler) validateCouponRules(discountType string, discountValue float64, maxUsesPerCust int, activeFrom *time.Time, activeUntil *time.Time) error {
@@ -48,6 +49,12 @@ func (h *CouponAdminHandler) validateCouponRules(discountType string, discountVa
 }
 
 func (h *CouponAdminHandler) HandleCreateCoupon(w http.ResponseWriter, r *http.Request) {
+	claims, err := adminClaimsFromRequest(r, h.jwtSecret)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	var req CreateCouponRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, "Invalid JSON payload", nil)
@@ -56,6 +63,10 @@ func (h *CouponAdminHandler) HandleCreateCoupon(w http.ResponseWriter, r *http.R
 
 	if req.ChainID == "" || req.Code == "" {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, "chain_id and code are required", nil)
+		return
+	}
+	if !claims.canManage(req.ChainID, req.StoreID) {
+		writeCouponForbidden(w)
 		return
 	}
 
@@ -88,7 +99,7 @@ func (h *CouponAdminHandler) HandleCreateCoupon(w http.ResponseWriter, r *http.R
 		ActiveFrom:         activeFrom,
 		ActiveUntil:        req.ActiveUntil,
 		IsActive:           true,
-		CreatedBy:          r.Header.Get("X-User-ID"),
+		CreatedBy:          claims.UserID,
 		CreatedAt:          now,
 		UpdatedAt:          now,
 	}
@@ -107,9 +118,19 @@ func (h *CouponAdminHandler) HandleCreateCoupon(w http.ResponseWriter, r *http.R
 }
 
 func (h *CouponAdminHandler) HandleListCoupons(w http.ResponseWriter, r *http.Request) {
+	claims, err := adminClaimsFromRequest(r, h.jwtSecret)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	chainID := r.URL.Query().Get("chain_id")
 	if chainID == "" {
-		chainID = "chain-default-001"
+		chainID = claims.defaultChainID()
+	}
+	if !claims.inChain(chainID) {
+		writeChainMismatch(w)
+		return
 	}
 
 	var storeIDPtr *string
@@ -132,12 +153,22 @@ func (h *CouponAdminHandler) HandleListCoupons(w http.ResponseWriter, r *http.Re
 }
 
 func (h *CouponAdminHandler) HandleUpdateCoupon(w http.ResponseWriter, r *http.Request) {
+	claims, err := adminClaimsFromRequest(r, h.jwtSecret)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	vars := mux.Vars(r)
 	couponID := vars["id"]
 
 	existing, err := h.repo.GetCouponByID(r.Context(), couponID)
 	if err != nil || existing == nil {
 		errors.WriteError(w, http.StatusNotFound, errors.CodeNotFound, "Coupon not found", nil)
+		return
+	}
+	if !claims.canManage(existing.ChainID, existing.StoreID) {
+		writeCouponForbidden(w)
 		return
 	}
 
@@ -198,12 +229,22 @@ func (h *CouponAdminHandler) HandleUpdateCoupon(w http.ResponseWriter, r *http.R
 }
 
 func (h *CouponAdminHandler) HandleDeleteCoupon(w http.ResponseWriter, r *http.Request) {
+	claims, err := adminClaimsFromRequest(r, h.jwtSecret)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	vars := mux.Vars(r)
 	couponID := vars["id"]
 
 	existing, err := h.repo.GetCouponByID(r.Context(), couponID)
 	if err != nil || existing == nil {
 		errors.WriteError(w, http.StatusNotFound, errors.CodeNotFound, "Coupon not found", nil)
+		return
+	}
+	if !claims.canManage(existing.ChainID, existing.StoreID) {
+		writeCouponForbidden(w)
 		return
 	}
 
@@ -226,12 +267,22 @@ func (h *CouponAdminHandler) HandleDeleteCoupon(w http.ResponseWriter, r *http.R
 }
 
 func (h *CouponAdminHandler) HandleToggleCoupon(w http.ResponseWriter, r *http.Request) {
+	claims, err := adminClaimsFromRequest(r, h.jwtSecret)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	vars := mux.Vars(r)
 	couponID := vars["id"]
 
 	existing, err := h.repo.GetCouponByID(r.Context(), couponID)
 	if err != nil || existing == nil {
 		errors.WriteError(w, http.StatusNotFound, errors.CodeNotFound, "Coupon not found", nil)
+		return
+	}
+	if !claims.canManage(existing.ChainID, existing.StoreID) {
+		writeCouponForbidden(w)
 		return
 	}
 

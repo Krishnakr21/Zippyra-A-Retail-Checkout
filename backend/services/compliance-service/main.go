@@ -37,7 +37,7 @@ func main() {
 	requestSvc := NewDPDPRequestService(repo)
 	deletionProc := NewDPDPDeletionProcessor(repo, producer)
 	accessMgr := NewAccessExportManager(repo, nil)
-	accessHandler := NewAccessFulfillmentHandler(accessMgr)
+	accessHandler := NewAccessFulfillmentHandler(accessMgr, cfg.JWTSecret)
 	kycSvc := NewKYCService(repo)
 	reconJob := NewReconciliationJob(repo, cfg.PaymentServiceURL)
 	irnRetryJob := NewIRNRetryJob(repo, irpClient)

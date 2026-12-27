@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/validator"
@@ -27,14 +28,8 @@ func NewStaffHandler(repo Repository, jwtSecret string) *StaffHandler {
 func (h *StaffHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		// Fallback headers for integration test mocking
-		if role := r.Header.Get("X-User-Role"); role != "" {
-			return &jwt.Claims{
-				UserID:  r.Header.Get("X-User-ID"),
-				StoreID: r.Header.Get("X-Store-ID"),
-				ChainID: r.Header.Get("X-Chain-ID"),
-				Role:    role,
-			}, nil
+		if claims := devauth.HeaderClaims(r); claims != nil && claims.Role != "" {
+			return claims, nil
 		}
 		return nil, errors.NewAPIError(errors.CodeUnauthorized, "Authorization header required", nil)
 	}

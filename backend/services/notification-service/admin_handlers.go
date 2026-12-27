@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -18,7 +19,7 @@ type AdminHandler struct {
 func NewAdminHandler(repo NotificationRepository) *AdminHandler {
 	return &AdminHandler{
 		repo:      repo,
-		jwtSecret: "dev-secret-key-change-in-prod",
+		jwtSecret: jwt.SecretFromEnv(),
 	}
 }
 
@@ -27,14 +28,16 @@ func (h *AdminHandler) extractAdminClaims(r *http.Request) (*jwt.Claims, error) 
 	if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 		claims, err := jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
-		if err == nil {
+		// Templates are platform-wide, so only a platform admin's token will do.
+		if err == nil && claims.UserType == "ADMIN" {
 			return claims, nil
 		}
 	}
 
-	role := r.Header.Get("X-User-Role")
-	if role == "SUPER_ADMIN" || role == "ADMIN" || role == "OPERATIONS" {
-		return &jwt.Claims{Role: role}, nil
+	if claims := devauth.HeaderClaims(r); claims != nil {
+		if claims.Role == "SUPER_ADMIN" || claims.Role == "ADMIN" || claims.Role == "OPERATIONS" {
+			return claims, nil
+		}
 	}
 	return nil, sharedErrors.NewAPIError(sharedErrors.CodeUnauthorized, "Unauthorized", nil)
 }

@@ -25,8 +25,8 @@ func SetupRoutes(handler *AuthHandler) http.Handler {
 		}
 		errors.WriteError(w, http.StatusMethodNotAllowed, errors.CodeInvalidRequest, "Method not allowed", nil)
 	})
-	mux.HandleFunc("/v1/auth/recovery-email/set", handler.HandleSetRecoveryEmail)
-	mux.HandleFunc("/v1/auth/recovery-email/confirm", handler.HandleConfirmRecoveryEmail)
+	mux.Handle("/v1/auth/recovery-email/set", middleware.AuthMiddleware(handler.jwtSecret)(http.HandlerFunc(handler.HandleSetRecoveryEmail)))
+	mux.Handle("/v1/auth/recovery-email/confirm", middleware.AuthMiddleware(handler.jwtSecret)(http.HandlerFunc(handler.HandleConfirmRecoveryEmail)))
 	mux.HandleFunc("/v1/auth/account-recovery/initiate", handler.HandleInitiateAccountRecovery)
 	mux.HandleFunc("/v1/auth/account-recovery/confirm", handler.HandleConfirmAccountRecovery)
 	mux.HandleFunc("/v1/auth/version-check", handler.HandleVersionCheck)
@@ -57,7 +57,7 @@ func SetupRoutes(handler *AuthHandler) http.Handler {
 	mux.HandleFunc("/v1/auth/admin/app-versions/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPut {
 			middleware.AuthMiddleware(handler.jwtSecret)(
-				middleware.RequireStepUp(10 * time.Minute)(
+				middleware.RequireStepUp(10*time.Minute)(
 					http.HandlerFunc(handler.HandleUpdateAppVersion),
 				),
 			).ServeHTTP(w, r)

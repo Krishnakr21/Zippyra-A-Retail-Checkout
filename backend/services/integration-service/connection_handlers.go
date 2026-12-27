@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gorilla/mux"
 	"github.com/google/uuid"
+	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/audit"
 	"github.com/zippyra/backend/shared/crypto"
+	"github.com/zippyra/backend/shared/devauth"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -28,7 +29,7 @@ func NewConnectionHandler(repo IntegrationRepository, auditPublisher *audit.Publ
 		repo:           repo,
 		auditPublisher: auditPublisher,
 		masterKey:      masterKey,
-		jwtSecret:      "dev-secret-key-change-in-prod",
+		jwtSecret:      jwt.SecretFromEnv(),
 	}
 }
 
@@ -42,16 +43,8 @@ func (h *ConnectionHandler) extractClaims(r *http.Request) (*jwt.Claims, error) 
 		}
 	}
 
-	// Fallback header extraction for development/tests
-	role := r.Header.Get("X-User-Role")
-	chainID := r.Header.Get("X-Chain-ID")
-	userID := r.Header.Get("X-User-ID")
-	if role != "" {
-		return &jwt.Claims{
-			UserID:  userID,
-			Role:    role,
-			ChainID: chainID,
-		}, nil
+	if claims := devauth.HeaderClaims(r); claims != nil && claims.Role != "" {
+		return claims, nil
 	}
 	return nil, sharedErrors.NewAPIError(sharedErrors.CodeUnauthorized, "Unauthorized", nil)
 }
@@ -165,10 +158,10 @@ func (h *ConnectionHandler) CreateConnection(w http.ResponseWriter, r *http.Requ
 	}
 
 	resp := CreateConnectionResponse{
-		Connection:          conn,
-		PlaintextSecret:     plaintextSecret,
+		Connection:           conn,
+		PlaintextSecret:      plaintextSecret,
 		PlaintextAgentAPIKey: plaintextAgentKey,
-		ConnectorSetupNote:  setupNote,
+		ConnectorSetupNote:   setupNote,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -373,9 +366,9 @@ func (h *ConnectionHandler) RotateSecret(w http.ResponseWriter, r *http.Request)
 	}
 
 	resp := RotateSecretResponse{
-		PlaintextSecret:     newSecret,
+		PlaintextSecret:      newSecret,
 		PlaintextAgentAPIKey: newAgentKey,
-		GracePeriodSeconds:  300, // 5 minutes grace period
+		GracePeriodSeconds:   300, // 5 minutes grace period
 	}
 
 	w.Header().Set("Content-Type", "application/json")

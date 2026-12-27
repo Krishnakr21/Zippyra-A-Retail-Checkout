@@ -1,6 +1,10 @@
 package main
 
-import "os"
+import (
+	"os"
+
+	"github.com/zippyra/backend/shared/jwt"
+)
 
 type Config struct {
 	Port              string
@@ -23,10 +27,7 @@ func LoadConfig() *Config {
 	if dbURL == "" {
 		dbURL = "postgres://postgres:postgres@localhost:5432/zippyra_compliance?sslmode=disable"
 	}
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "dev-secret-key-change-in-prod"
-	}
+	jwtSecret := jwt.SecretFromEnv()
 	paySvcURL := os.Getenv("PAYMENT_SERVICE_URL")
 	if paySvcURL == "" {
 		paySvcURL = "http://localhost:8083"

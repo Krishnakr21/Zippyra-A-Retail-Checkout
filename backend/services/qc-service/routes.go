@@ -7,6 +7,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/ctxkeys"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -35,17 +36,8 @@ func systemJWTAuthMiddleware(jwtSecret string) mux.MiddlewareFunc {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-				// Header fallback for testing and inter-service calls
-				userID := r.Header.Get("X-User-ID")
-				userType := r.Header.Get("X-User-Type")
-				role := r.Header.Get("X-User-Role")
-
-				if userType == "SYSTEM" || role == "SYSTEM" || userID != "" {
-					claims := &jwt.Claims{
-						UserID:   userID,
-						UserType: userType,
-						Role:     role,
-					}
+				claims := devauth.HeaderClaims(r)
+				if claims != nil && (claims.UserType == "SYSTEM" || claims.Role == "SYSTEM" || claims.UserID != "") {
 					ctx := context.WithValue(r.Context(), ctxkeys.Claims, claims)
 					ctx = context.WithValue(ctx, ctxkeys.UserClaims, claims)
 					next.ServeHTTP(w, r.WithContext(ctx))

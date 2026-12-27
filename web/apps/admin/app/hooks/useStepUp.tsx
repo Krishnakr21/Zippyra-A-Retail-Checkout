@@ -5,30 +5,40 @@ import React, { useState, useEffect } from "react";
 export interface StepUpHook {
   isStepUpVerified: boolean;
   stepUpToken: string | null;
-  openStepUpModal: (onSuccess: () => void) => void;
+  openStepUpModal: (onSuccess: (token: string) => void) => void;
   StepUpModalComponent: React.FC;
+}
+
+export function getAdminToken(): string | null {
+  return localStorage.getItem("admin_token") || localStorage.getItem("access_token");
 }
 
 export function useStepUp(): StepUpHook {
   const [isOpen, setIsOpen] = useState(false);
-  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isStepUpVerified, setIsStepUpVerified] = useState(false);
   const [stepUpToken, setStepUpToken] = useState<string | null>(null);
-  const [pendingCallback, setPendingCallback] = useState<(() => void) | null>(null);
+  const [pendingCallback, setPendingCallback] = useState<((token: string) => void) | null>(null);
 
-  const openStepUpModal = (onSuccess: () => void) => {
+  const openStepUpModal = (onSuccess: (token: string) => void) => {
     setPendingCallback(() => onSuccess);
     setError(null);
-    setPassword("");
+    setCode("");
     setIsOpen(true);
   };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) {
-      setError("Please enter your admin password");
+    if (!/^\d{6}$/.test(code)) {
+      setError("Please enter the 6-digit code from your authenticator app");
+      return;
+    }
+
+    const currentToken = getAdminToken();
+    if (!currentToken) {
+      setError("Your admin session has no access token. Please sign in again.");
       return;
     }
 
@@ -36,22 +46,26 @@ export function useStepUp(): StepUpHook {
     setError(null);
 
     try {
-      if (password === "wrong") {
-        setError("Invalid password. Re-authentication failed.");
-        setIsLoading(false);
+      // The server checks the code and signs the step-up time into a new token.
+      const res = await fetch("/v1/admin-auth/step-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        setError(data?.error?.message || "Step-up verification failed");
         return;
       }
 
+      localStorage.setItem("admin_token", data.access_token);
       setIsStepUpVerified(true);
-      setStepUpToken(`stepup_token_${Date.now()}`);
+      setStepUpToken(data.access_token);
       setIsOpen(false);
-      setIsLoading(false);
-
-      if (pendingCallback) {
-        pendingCallback();
-      }
+      pendingCallback?.(data.access_token);
     } catch (err: any) {
       setError(err?.message || "Step-up verification failed");
+    } finally {
       setIsLoading(false);
     }
   };
@@ -93,16 +107,19 @@ export function useStepUp(): StepUpHook {
 
           <form onSubmit={handleVerify} className="space-y-4">
             <div>
-              <label htmlFor="step-up-password-input" className="block text-xs font-semibold text-slate-400 mb-1">
-                Admin Password
+              <label htmlFor="step-up-code-input" className="block text-xs font-semibold text-slate-400 mb-1">
+                Authenticator Code
               </label>
               <input
-                type="password"
-                id="step-up-password-input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password..."
-                aria-label="Admin Password"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                id="step-up-code-input"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="6-digit code"
+                aria-label="Authenticator Code"
                 className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:border-amber-500"
                 autoFocus
               />
