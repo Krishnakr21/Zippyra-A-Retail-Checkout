@@ -3,6 +3,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { errorMessage } from '@zippyra/auth';
+import { AddPersonModal } from '../../../components/AddPersonModal';
+import { adminSession } from '../../../lib/session';
 
 interface StoreDetail {
   id: string;
@@ -31,8 +34,6 @@ interface HSNCheckResult {
   unmapped_hsn_codes: string[];
 }
 
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8091';
-const CATALOG_SERVICE_URL = process.env.NEXT_PUBLIC_CATALOG_SERVICE_URL || 'http://localhost:8011';
 
 export default function StoreDetailPage() {
   const params = useParams();
@@ -52,12 +53,24 @@ export default function StoreDetailPage() {
   const [updatingHours, setUpdatingHours] = useState(false);
   const [updatingGeofence, setUpdatingGeofence] = useState(false);
 
+  const [addingManager, setAddingManager] = useState(false);
+  const [managerNotice, setManagerNotice] = useState('');
+
+  const handleAddManager = async (person: { name: string; phone: string }) => {
+    const res = await adminSession.fetch('/v1/retailer-auth/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ store_id: id, chain_id: store?.chain_id, role: 'MANAGER', ...person }),
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+    setManagerNotice(`${person.name} can now sign in to the store site with ${person.phone}.`);
+    setAddingManager(false);
+  };
+
   const fetchStoreDetail = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' }
-      });
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setStore(data);
@@ -77,7 +90,7 @@ export default function StoreDetailPage() {
   const checkHSNReadiness = useCallback(async () => {
     setHsnLoading(true);
     try {
-      const res = await fetch(`${CATALOG_SERVICE_URL}/v1/catalog/admin/hsn-check?store_id=${id}`);
+      const res = await adminSession.fetch(`/v1/catalog/admin/hsn-check?store_id=${id}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setHsnCheck(data);
@@ -96,9 +109,9 @@ export default function StoreDetailPage() {
   const handleRotateQR = async () => {
     setQrMessage('');
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}/qr-tokens/rotate`, {
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}/qr-tokens/rotate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ gate_ids: ['gate-001'] })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -113,9 +126,9 @@ export default function StoreDetailPage() {
   const handleUpdateGeofence = async () => {
     setUpdatingGeofence(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}/geofence`, {
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}/geofence`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ radius_meters: Number(geofenceRadius) }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -130,9 +143,9 @@ export default function StoreDetailPage() {
   const handleUpdateHours = async () => {
     setUpdatingHours(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}/hours`, {
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}/hours`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ opening_time: openTime, closing_time: closeTime, timezone: 'Asia/Kolkata' }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -283,6 +296,16 @@ export default function StoreDetailPage() {
 
           <div className="card">
             <h3 style={{ fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
+              Store Manager
+            </h3>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
+              {managerNotice || 'A manager signs in to the store site and adds the other staff there.'}
+            </p>
+            <button className="btn btn-secondary btn-sm" onClick={() => setAddingManager(true)}>Add store manager</button>
+          </div>
+
+          <div className="card">
+            <h3 style={{ fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
               Payment Integration
             </h3>
             <div style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
@@ -296,6 +319,16 @@ export default function StoreDetailPage() {
           </div>
         </div>
       </div>
+
+      {addingManager && (
+        <AddPersonModal
+          title={`Add manager for ${store.name}`}
+          hint="The manager signs in with a code sent to this number."
+          submitLabel="Add manager"
+          onSubmit={handleAddManager}
+          onClose={() => setAddingManager(false)}
+        />
+      )}
     </div>
   );
 }

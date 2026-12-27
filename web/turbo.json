@@ -1,7 +1,9 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["service-rewrites.js"],
   "pipeline": {
     "build": {
+      "env": ["*_SERVICE_URL"],
       "outputs": [".next/**", "!-next/cache/**"]
     },
     "lint": {},

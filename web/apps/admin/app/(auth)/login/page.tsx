@@ -1,74 +1,88 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { errorMessage } from '@zippyra/auth';
+import { GoogleSignInButton } from '../../components/GoogleSignInButton';
+import { adminSession } from '../../lib/session';
 
-/**
- * ⚠ MOCK AUTH — admin-auth-service NOT YET BUILT
- *
- * This login page assumes admin-auth-service's contract (email/SSO login + mandatory
- * 2FA TOTP) which does NOT exist yet. It is wired against a LOCAL MOCK API route
- * (app/api/mock-admin-auth/route.ts) that accepts any email ending in the
- * ALLOWED_ADMIN_EMAIL_DOMAIN and any 6-digit TOTP code.
- *
- * DO NOT deploy to production until admin-auth-service is built.
- */
+const AUTH = '/v1/admin-auth';
 
-type AuthStep = 'email' | 'totp';
+// signIn: prove who you are with Google.
+// setup:  first login, connect an authenticator app.
+// verify: enter the code from the authenticator app.
+type Step = 'signIn' | 'setup' | 'verify';
+
+async function post(path: string, body: object, token?: string) {
+  const res = await fetch(`${AUTH}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, `Sign-in failed (HTTP ${res.status})`));
+  return res.json();
+}
 
 export default function LoginPage() {
-  const [step, setStep] = useState<AuthStep>('email');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [totpCode, setTotpCode] = useState('');
+  const [step, setStep] = useState<Step>('signIn');
+  const [stepToken, setStepToken] = useState('');
+  const [setupKey, setSetupKey] = useState({ uri: '', secret: '' });
+  const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isLocal, setIsLocal] = useState(false);
+  const [localEmail, setLocalEmail] = useState('');
 
-  const handleEmailSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    setIsLocal(['localhost', '127.0.0.1'].includes(window.location.hostname));
+  }, []);
+
+  const attempt = async (action: () => Promise<void>) => {
     setError('');
     setLoading(true);
-
     try {
-      const res = await fetch('/api/mock-admin-auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ step: 'email', email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Authentication failed');
-      } else {
-        setStep('totp');
-      }
-    } catch {
-      setError('Network error');
+      await action();
+    } catch (err: any) {
+      setError(err?.message || 'Could not reach the login service');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleTotpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-
-    try {
-      const res = await fetch('/api/mock-admin-auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ step: 'totp', email, totp_code: totpCode }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'TOTP verification failed');
+  const signIn = (idToken: string) =>
+    attempt(async () => {
+      const data = await post('/login/google', { id_token: idToken });
+      setCode('');
+      if (data.setup_required) {
+        const setup = await post('/totp/setup', {}, data.setup_token);
+        setSetupKey({ uri: setup.otpauth_uri, secret: setup.secret_display });
+        setStepToken(data.setup_token);
+        setStep('setup');
       } else {
-        window.location.href = '/dashboard';
+        setStepToken(data.verify_token);
+        setStep('verify');
       }
-    } catch {
-      setError('Network error');
-    } finally {
-      setLoading(false);
-    }
+    });
+
+  const submitLocal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = localEmail.trim().toLowerCase();
+    signIn(`mock-google-token-${email}:local-${email}`);
+  };
+
+  const submitCode = (e: React.FormEvent) => {
+    e.preventDefault();
+    attempt(async () => {
+      const data = await post(step === 'setup' ? '/totp/confirm' : '/totp/verify', { code }, stepToken);
+      adminSession.save(data.access_token, data.admin);
+      window.location.assign('/dashboard');
+    });
+  };
+
+  const startAgain = () => {
+    setStep('signIn');
+    setStepToken('');
+    setCode('');
+    setError('');
   };
 
   return (
@@ -81,11 +95,6 @@ export default function LoginPage() {
       padding: '1rem',
     }}>
       <div style={{ width: '100%', maxWidth: 420 }}>
-        {/* Dev banner */}
-        <div className="dev-banner" style={{ marginBottom: '1.5rem' }}>
-          ⚠ Using mock auth — admin-auth-service not yet built
-        </div>
-
         <div className="card" style={{ padding: '2.5rem' }}>
           <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
             <div style={{
@@ -105,72 +114,84 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <div style={{
+            <div role="alert" style={{
               padding: '0.75rem 1rem', marginBottom: '1rem', borderRadius: '0.5rem',
               background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
               color: '#fca5a5', fontSize: '0.8125rem',
             }}>{error}</div>
           )}
 
-          {step === 'email' ? (
-            <form onSubmit={handleEmailSubmit}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label className="input-label">Work Email</label>
-                <input
-                  className="input"
-                  type="email"
-                  placeholder="you@zippyra.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </div>
+          {step === 'signIn' && (
+            <>
+              <GoogleSignInButton onToken={signIn} />
+              {isLocal && (
+                <form onSubmit={submitLocal} style={{ marginTop: '1.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--color-border)' }}>
+                  <label className="input-label" htmlFor="local-email">Local development: work email</label>
+                  <input
+                    id="local-email"
+                    className="input"
+                    type="email"
+                    placeholder="you@zippyra.com"
+                    value={localEmail}
+                    onChange={(e) => setLocalEmail(e.target.value)}
+                    required
+                  />
+                  <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', margin: '0.5rem 0 1rem' }}>
+                    Skips Google. Works only while the services run in local development mode.
+                  </p>
+                  <button className="btn btn-secondary" type="submit" disabled={loading}
+                    style={{ width: '100%', justifyContent: 'center', padding: '0.75rem' }}>
+                    {loading ? <span className="spinner" /> : 'Continue without Google'}
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+
+          {step !== 'signIn' && (
+            <form onSubmit={submitCode}>
+              {step === 'setup' && (
+                <div style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
+                  <p style={{ marginBottom: '0.75rem' }}>
+                    First login: add this key to an authenticator app such as Google Authenticator
+                    (choose &quot;Enter a setup key&quot;, time based).
+                  </p>
+                  <code data-testid="totp-secret" style={{
+                    display: 'block', padding: '0.75rem', marginBottom: '0.75rem', borderRadius: '0.5rem',
+                    background: 'var(--color-surface)', border: '1px solid var(--color-border)',
+                    color: '#a5b4fc', wordBreak: 'break-all', textAlign: 'center',
+                  }}>{setupKey.secret}</code>
+                  <a href={setupKey.uri} style={{ color: '#a5b4fc' }}>On this phone? Open the authenticator app</a>
+                </div>
+              )}
               <div style={{ marginBottom: '1.5rem' }}>
-                <label className="input-label">Password</label>
+                <label className="input-label" htmlFor="totp-code">6-digit code from your authenticator app</label>
                 <input
-                  className="input"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <button className="btn btn-primary" type="submit" disabled={loading}
-                style={{ width: '100%', justifyContent: 'center', padding: '0.75rem' }}>
-                {loading ? <span className="spinner" /> : 'Continue to 2FA'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleTotpSubmit}>
-              <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
-                Enter the 6-digit code from your authenticator app.
-              </p>
-              <div style={{ marginBottom: '1.5rem' }}>
-                <label className="input-label">TOTP Code</label>
-                <input
+                  id="totp-code"
                   className="input"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   placeholder="000000"
                   maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
                   autoFocus
                   style={{ letterSpacing: '0.5em', textAlign: 'center', fontSize: '1.5rem', fontWeight: 700 }}
                 />
               </div>
-              <button className="btn btn-primary" type="submit" disabled={loading}
+              <button className="btn btn-primary" type="submit" disabled={loading || code.length !== 6}
                 style={{ width: '100%', justifyContent: 'center', padding: '0.75rem' }}>
                 {loading ? <span className="spinner" /> : 'Verify & Sign In'}
               </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setStep('email')}
+              <button type="button" className="btn btn-secondary" onClick={startAgain}
                 style={{ width: '100%', justifyContent: 'center', marginTop: '0.75rem' }}>
-                ← Back to email
+                ← Use another account
               </button>
             </form>
           )}
+
           <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '0.75rem', color: '#94a3b8' }}>
             Lost access to your phone or authenticator? <br />
             Contact your Lead Platform Administrator to request a credential reset.

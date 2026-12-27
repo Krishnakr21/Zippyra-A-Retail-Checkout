@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gorilla/mux"
@@ -89,6 +90,27 @@ func TestChainStatusUpdate_StepUpRequired(t *testing.T) {
 		if errObj["code"] != "STEP_UP_REQUIRED" {
 			t.Fatalf("expected code STEP_UP_REQUIRED, got %v", errObj["code"])
 		}
+	}
+}
+
+func TestChainUpdate_CannotChangeStatus(t *testing.T) {
+	repo := NewMemoryChainRepository()
+	handler := NewChainHandler(repo, "dev-secret")
+	_ = repo.CreateChain(context.Background(), &Chain{ID: "chain-1", Name: "Old", Status: ChainStatusActive})
+
+	req := httptest.NewRequest(http.MethodPut, "/v1/admin-store/chains/chain-1", strings.NewReader(`{"name":"New","status":"SUSPENDED"}`))
+	req.Header.Set("X-User-Type", "ADMIN")
+	req.Header.Set("X-User-Role", "ADMIN")
+	req = mux.SetURLVars(req, map[string]string{"id": "chain-1"})
+	w := httptest.NewRecorder()
+	handler.HandleUpdateChain(w, req)
+
+	chain, _ := repo.GetChainByID(context.Background(), "chain-1")
+	if w.Code != http.StatusOK || chain.Name != "New" {
+		t.Fatalf("expected the name to change, got %d %q", w.Code, chain.Name)
+	}
+	if chain.Status != ChainStatusActive {
+		t.Fatal("the status must only change through the step-up route")
 	}
 }
 

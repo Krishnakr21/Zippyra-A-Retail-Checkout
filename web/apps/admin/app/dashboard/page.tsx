@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { adminSession } from '../lib/session';
 
 interface PlatformMetrics {
   totalStores: number;
@@ -40,9 +41,6 @@ const onboardingChecklist = [
   { label: 'compliance-service', ok: false },
 ];
 
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8097';
-const ANALYTICS_SERVICE_URL = process.env.NEXT_PUBLIC_ANALYTICS_SERVICE_URL || 'http://localhost:8092';
-
 export default function DashboardOverview() {
   const [metrics, setMetrics] = useState<PlatformMetrics>({
     totalStores: 0, activeStores: 0, totalChains: 0, pendingOnboarding: 0, totalUsers: 0, auditEventsToday: 0,
@@ -55,8 +53,8 @@ export default function DashboardOverview() {
     async function loadMetrics() {
       try {
         const [storesRes, chainsRes] = await Promise.all([
-          fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores`, { headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' } }).catch(() => null),
-          fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/chains`, { headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' } }).catch(() => null),
+          adminSession.fetch('/v1/admin-store/stores').catch(() => null),
+          adminSession.fetch('/v1/admin-store/chains').catch(() => null),
         ]);
 
         let stores: any[] = [];

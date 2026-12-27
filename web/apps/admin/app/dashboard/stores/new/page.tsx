@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { adminSession } from '../../../lib/session';
 
 type WizardStep = 'basics' | 'location' | 'hours' | 'payment' | 'review';
 
@@ -13,7 +14,6 @@ const STEPS: { key: WizardStep; label: string }[] = [
   { key: 'review', label: 'Review & Create' },
 ];
 
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8091';
 
 interface StoreForm {
   name: string;
@@ -76,9 +76,9 @@ export default function NewStorePage() {
         max_concurrent_orders: parseInt(form.max_concurrent_orders) || 10,
         razorpay_account_id: form.razorpay_account_id || undefined,
       };
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores`, {
+      const res = await adminSession.fetch('/v1/admin-store/stores', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {

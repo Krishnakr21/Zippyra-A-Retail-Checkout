@@ -6,6 +6,15 @@ import ChainUsersPage from '../app/dashboard/users/page';
 describe('ChainUsersPage Component Tests', () => {
   beforeEach(() => {
     localStorage.clear();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        users: [
+          { id: 'owner-001', name: 'Chain Owner', phone: '+91******3210', role: 'OWNER', is_active: true },
+          { id: 'user-002', name: 'Chain CFO', phone: '+91******3211', role: 'FINANCE', is_active: true },
+        ],
+      }),
+    });
   });
 
   test('FINANCE role session hides invite button and deactivate controls', async () => {
@@ -20,8 +29,10 @@ describe('ChainUsersPage Component Tests', () => {
 
     render(<ChainUsersPage />);
 
+    expect(await screen.findByText('Chain Owner')).toBeInTheDocument();
     // Invite button should NOT be in DOM for FINANCE role
     expect(screen.queryByTestId('invite-user-btn')).toBeNull();
+    expect(screen.queryByTestId('deactivate-btn-owner-001')).toBeNull();
   });
 
   test('OWNER role session displays invite button and disables self-deactivation', async () => {
@@ -44,14 +55,16 @@ describe('ChainUsersPage Component Tests', () => {
     expect(selfDeactivateBtn).toBeDisabled();
   });
 
-  test('Cross-chain isolation sanity check: session for Chain A never requests or receives Chain B data', () => {
-    const chainAUser = {
-      id: 'user-a',
-      chain_id: 'chain-A',
-      role: 'OWNER',
-    };
-    localStorage.setItem('hq_user', JSON.stringify(chainAUser));
+  test('shows the reason instead of made-up people when the service refuses', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      clone: () => ({ json: async () => ({}) }),
+      json: async () => ({ error: { message: 'CHAIN_HQ session required' } }),
+    });
+    render(<ChainUsersPage />);
 
-    expect(JSON.parse(localStorage.getItem('hq_user')!).chain_id).toBe('chain-A');
+    expect(await screen.findByRole('alert')).toHaveTextContent('CHAIN_HQ session required');
+    expect(screen.queryByTestId(/deactivate-btn/)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { adminSession } from '../../lib/session';
 
 interface StaffUser {
   id: string;
@@ -16,7 +17,6 @@ interface StaffUser {
   created_at: string;
 }
 
-const RETAILER_AUTH_SERVICE_URL = process.env.NEXT_PUBLIC_RETAILER_AUTH_SERVICE_URL || 'http://localhost:8012';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<StaffUser[]>([]);
@@ -34,7 +34,7 @@ export default function UsersPage() {
       if (search) params.set('search', search);
       if (roleFilter) params.set('role', roleFilter);
 
-      const res = await fetch(`${RETAILER_AUTH_SERVICE_URL}/v1/retailer-auth/admin/users?${params}`);
+      const res = await adminSession.fetch(`/v1/retailer-auth/admin/users?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setUsers(data.users || []);
@@ -54,7 +54,7 @@ export default function UsersPage() {
     setSelectedUser(user);
     setUnmasking(true);
     try {
-      const res = await fetch(`${RETAILER_AUTH_SERVICE_URL}/v1/retailer-auth/admin/users/${user.id}`);
+      const res = await adminSession.fetch(`/v1/retailer-auth/admin/users/${user.id}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setSelectedUser(data);

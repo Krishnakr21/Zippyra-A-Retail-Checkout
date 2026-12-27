@@ -54,15 +54,10 @@ export function useSystemOps() {
     );
   };
 
-  const discardDlqMessages = async (topic: string, offsets: number[], reason: string, stepUpToken?: string) => {
-    const headers: Record<string, string> = {};
-    if (stepUpToken) {
-      headers['X-StepUp-Token'] = stepUpToken;
-    }
+  const discardDlqMessages = async (topic: string, offsets: number[], reason: string) => {
     return api.delete<{ status: string; discarded_offsets: number[] }>(
       `/v1/audit/kafka/dlq-topics/${encodeURIComponent(topic)}/messages`,
-      { offsets, reason },
-      { headers }
+      { offsets, reason }
     );
   };
 
@@ -75,12 +70,8 @@ export function useSystemOps() {
     return api.post<FeatureFlag>('/v1/audit/feature-flags', payload);
   };
 
-  const updateFeatureFlag = async (key: string, payload: Partial<FeatureFlag>, stepUpToken?: string) => {
-    const headers: Record<string, string> = {};
-    if (stepUpToken) {
-      headers['X-StepUp-Token'] = stepUpToken;
-    }
-    return api.put<FeatureFlag>(`/v1/audit/feature-flags/${encodeURIComponent(key)}`, payload, { headers });
+  const updateFeatureFlag = async (key: string, payload: Partial<FeatureFlag>) => {
+    return api.put<FeatureFlag>(`/v1/audit/feature-flags/${encodeURIComponent(key)}`, payload);
   };
 
   const deleteFeatureFlag = async (key: string) => {

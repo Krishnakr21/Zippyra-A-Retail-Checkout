@@ -40,7 +40,6 @@ type UpdateChainRequest struct {
 	Name               *string `json:"name,omitempty"`
 	LegalEntityName    *string `json:"legal_entity_name,omitempty"`
 	DefaultGstInPrefix *string `json:"default_gstin_prefix,omitempty"`
-	Status             *string `json:"status,omitempty"`
 }
 
 type UpdateChainStatusRequest struct {

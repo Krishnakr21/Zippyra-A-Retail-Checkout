@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { hqSession, useHqUser } from '../lib/session';
 
 export default function DashboardLayout({
   children,
@@ -11,34 +12,19 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
+  const user = useHqUser();
 
   useEffect(() => {
-    const raw = localStorage.getItem('hq_user');
-    if (!raw) {
-      // Default fallback mock user if not logged in during dev/test
-      const mockUser = {
-        id: 'owner-001',
-        chain_id: 'chain-reliance-01',
-        phone: '+919876543210',
-        name: 'Mukesh Ambani',
-        role: 'OWNER',
-        chain_name: 'Reliance Retail HQ',
-      };
-      setUser(mockUser);
-    } else {
-      try {
-        setUser(JSON.parse(raw));
-      } catch (e) {
-        setUser({ role: 'OWNER', name: 'Chain Executive' });
-      }
+    // The cookie can outlive the saved login, for example after clearing site data.
+    if (!hqSession.user()) {
+      hqSession.clear();
+      router.replace('/login');
     }
-  }, []);
+  }, [router]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('hq_access_token');
-    localStorage.removeItem('hq_user');
-    document.cookie = 'hq_session=; Max-Age=0; path=/';
+  const handleLogout = async () => {
+    await hqSession.fetch('/v1/chain-hq/logout', { method: 'POST' }).catch(() => null);
+    hqSession.clear();
     router.push('/login');
   };
 
@@ -66,7 +52,7 @@ export default function DashboardLayout({
           </div>
           <div>
             <h1 className="font-bold text-white tracking-tight leading-tight">
-              {user?.chain_name || 'Reliance Retail HQ'}
+              Zippyra Chain HQ
             </h1>
             <p className="text-xs text-slate-400">Chain Executive Management Portal</p>
           </div>
@@ -77,7 +63,7 @@ export default function DashboardLayout({
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="font-medium text-slate-300">{user?.name || 'Chain Executive'}</span>
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-              {user?.role || 'OWNER'}
+              {user?.role}
             </span>
           </div>
 

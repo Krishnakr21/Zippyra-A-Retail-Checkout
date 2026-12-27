@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { adminSession } from '../../lib/session';
 
 interface ProductItem {
   id: string;
@@ -18,7 +19,6 @@ interface ProductItem {
   image_processing_status?: 'PENDING' | 'PROCESSED' | 'FAILED' | string;
 }
 
-const CATALOG_SERVICE_URL = process.env.NEXT_PUBLIC_CATALOG_SERVICE_URL || 'http://localhost:8083';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
@@ -40,8 +40,8 @@ export default function AdminProductsPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${CATALOG_SERVICE_URL}/v1/catalog/admin/products?store_id=${storeId}&page=1&page_size=50`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN', 'X-Chain-ID': 'chain-001' }
+      const res = await adminSession.fetch(`/v1/catalog/admin/products?store_id=${storeId}&page=1&page_size=50`, {
+        headers: { 'X-Chain-ID': 'chain-001' }
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -66,12 +66,10 @@ export default function AdminProductsPage() {
       const pricePaise = Math.round(parseFloat(price) * 100);
       const mrpPaise = Math.round(parseFloat(mrp) * 100);
 
-      const res = await fetch(`${CATALOG_SERVICE_URL}/v1/catalog/admin/products`, {
+      const res = await adminSession.fetch('/v1/catalog/admin/products', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Type': 'ADMIN',
-          'X-User-Role': 'ADMIN',
           'X-Chain-ID': 'chain-001'
         },
         body: JSON.stringify({

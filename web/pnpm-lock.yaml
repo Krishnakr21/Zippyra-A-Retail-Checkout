@@ -102,6 +102,9 @@ importers:
 
   apps/hq:
     dependencies:
+      '@zippyra/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@zippyra/rate-limit':
         specifier: workspace:*
         version: link:../../packages/rate-limit

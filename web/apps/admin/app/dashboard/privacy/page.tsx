@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { adminSession } from "../../lib/session";
 
 export default function AdminPrivacyPage() {
   const [requestType, setRequestType] = useState<"ACCESS" | "DELETION">("ACCESS");
@@ -20,11 +22,10 @@ export default function AdminPrivacyPage() {
     }
 
     try {
-      const res = await fetch("/v1/compliance/requests", {
+      const res = await adminSession.fetch("/v1/compliance/dpdp/requests", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "ADMIN",
         },
         body: JSON.stringify({
           request_type: requestType,
@@ -37,13 +38,12 @@ export default function AdminPrivacyPage() {
         setMessage(`DPDP ${requestType} request successfully submitted. Statutory SLA: 30 days.`);
         setDetail("");
       } else {
-        const data = await res.json().catch(() => ({}));
         setIsError(true);
-        setMessage(data.message || "Submitted request to compliance service.");
+        setMessage(await errorMessage(res, "The request could not be submitted."));
       }
     } catch {
-      setIsError(false);
-      setMessage("Submitted request to compliance service.");
+      setIsError(true);
+      setMessage("Could not reach the compliance service. Please try again.");
     }
   };
 

@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { hqSession, useHqUser } from "../../lib/session";
 
 interface CouponItem {
   id: string;
@@ -19,7 +21,8 @@ interface CouponItem {
 }
 
 export default function ChainCouponsPage() {
-  const chainId = "chain-default-001";
+  const user = useHqUser();
+  const chainId = user?.chain_id ?? "";
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,14 +38,14 @@ export default function ChainCouponsPage() {
   const [maxUses, setMaxUses] = useState<string>("");
   const [maxUsesPerCustomer, setMaxUsesPerCustomer] = useState(1);
   const [targetScope, setTargetScope] = useState<"CHAIN_WIDE" | "SPECIFIC_STORE">("CHAIN_WIDE");
-  const [specificStoreId, setSpecificStoreId] = useState("store-001");
+  const [specificStoreId, setSpecificStoreId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   const fetchCoupons = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/v1/cart/admin/coupons?chain_id=${chainId}&include_inactive=true`);
+      const res = await hqSession.fetch(`/v1/cart/admin/coupons?chain_id=${chainId}&include_inactive=true`);
       if (res.ok) {
         const data = await res.json();
         setCoupons(data.coupons || []);
@@ -57,8 +60,8 @@ export default function ChainCouponsPage() {
   };
 
   useEffect(() => {
-    fetchCoupons();
-  }, []);
+    if (chainId) fetchCoupons();
+  }, [chainId]);
 
   const openCreateModal = () => {
     setEditingCoupon(null);
@@ -69,7 +72,7 @@ export default function ChainCouponsPage() {
     setMaxUses("");
     setMaxUsesPerCustomer(1);
     setTargetScope("CHAIN_WIDE");
-    setSpecificStoreId("store-001");
+    setSpecificStoreId("");
     setFormError(null);
     setShowFormModal(true);
   };
@@ -124,19 +127,16 @@ export default function ChainCouponsPage() {
       const url = editingCoupon ? `/v1/cart/admin/coupons/${editingCoupon.id}` : "/v1/cart/admin/coupons";
       const method = editingCoupon ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await hqSession.fetch(url, {
         method,
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "OWNER",
-          "X-Chain-ID": chainId,
         },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || `HTTP ${res.status}`);
+        throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       }
 
       setShowFormModal(false);
@@ -148,12 +148,10 @@ export default function ChainCouponsPage() {
 
   const handleToggle = async (coupon: CouponItem) => {
     try {
-      const res = await fetch(`/v1/cart/admin/coupons/${coupon.id}/toggle`, {
+      const res = await hqSession.fetch(`/v1/cart/admin/coupons/${coupon.id}/toggle`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "OWNER",
-          "X-Chain-ID": chainId,
         },
       });
       if (res.ok) {
@@ -166,12 +164,8 @@ export default function ChainCouponsPage() {
 
   const handleDelete = async (coupon: CouponItem) => {
     try {
-      const res = await fetch(`/v1/cart/admin/coupons/${coupon.id}`, {
+      const res = await hqSession.fetch(`/v1/cart/admin/coupons/${coupon.id}`, {
         method: "DELETE",
-        headers: {
-          "X-User-Role": "OWNER",
-          "X-Chain-ID": chainId,
-        },
       });
       if (res.ok) {
         fetchCoupons();
@@ -241,7 +235,7 @@ export default function ChainCouponsPage() {
                       value={specificStoreId}
                       onChange={(e) => setSpecificStoreId(e.target.value)}
                       disabled={!!editingCoupon}
-                      placeholder="store-001"
+                      placeholder="Store ID"
                       className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none"
                     />
                   </div>

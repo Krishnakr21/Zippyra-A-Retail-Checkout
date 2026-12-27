@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { adminSession } from "../../../lib/session";
 
 interface SettlementReport {
   id: string;
@@ -21,7 +22,7 @@ export default function SettlementReconciliationPage() {
 
   const fetchReports = async () => {
     try {
-      const res = await fetch("/v1/compliance/reconciliation-reports");
+      const res = await adminSession.fetch("/v1/compliance/reconciliation-reports");
       if (res.ok) {
         const data = await res.json();
         setReports(data.reports || []);

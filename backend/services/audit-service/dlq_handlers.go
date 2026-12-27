@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/zippyra/backend/shared/audit"
@@ -170,6 +171,10 @@ func (h *AuditHandler) HandleDiscardDLQMessages(w http.ResponseWriter, r *http.R
 	claims, err := h.extractClaims(r)
 	if err != nil {
 		sharedErrors.WriteError(w, http.StatusUnauthorized, sharedErrors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+	if !claims.HasFreshStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute) {
+		sharedErrors.WriteError(w, http.StatusForbidden, "STEP_UP_REQUIRED", "Discarding messages requires step-up authentication", nil)
 		return
 	}
 
