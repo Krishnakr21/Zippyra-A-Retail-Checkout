@@ -143,8 +143,9 @@ func main() {
 	// 6. HTTP Server & Graceful Shutdown
 	serverAddr := fmt.Sprintf(":%s", cfg.Port)
 	server := &http.Server{
-		Addr:    serverAddr,
-		Handler: router,
+		Addr:              serverAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	go func() {

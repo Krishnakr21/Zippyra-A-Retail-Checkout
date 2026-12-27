@@ -32,9 +32,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     // Initialize PaymentBloc into CheckoutReady state
-    context.read<PaymentBloc>().emit(PaymentCheckoutReady(
+    context.read<PaymentBloc>().add(CheckoutStarted(
           totalPaise: widget.totalPaise,
-          estimatedPayablePaise: widget.totalPaise,
           selectedMethod: _selectedMethod,
         ));
   }

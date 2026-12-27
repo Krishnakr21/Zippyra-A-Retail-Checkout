@@ -3,6 +3,21 @@ import { checkA11y } from '../../../e2e-a11y-helper';
 
 test.describe('Admin Platform Device Provisioning E2E Flow', () => {
   test('Provision device -> credential modal appears -> confirm -> device listed with PROVISIONING status', async ({ page }) => {
+    const devices: any[] = [];
+    await page.route('**/v1/device-mgmt/devices*', async (route) => {
+      if (route.request().method() === 'POST') {
+        const body = JSON.parse(route.request().postData() || '{}');
+        devices.push({ id: 'dev-e2e-1', chain_id: 'chain-1', status: 'PROVISIONING', last_heartbeat_at: new Date().toISOString(), ...body });
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ cert_pem: 'E2E_CERT', private_key_pem: 'E2E_KEY', root_ca_pem: 'E2E_CA', device_jwt: 'e2e.jwt' }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ devices }) });
+    });
+
     await page.goto('http://localhost:3011/dashboard/stores/store-001/devices');
     await checkA11y(page);
 

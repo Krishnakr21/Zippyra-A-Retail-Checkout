@@ -3,6 +3,7 @@ import { checkA11y } from '../../../e2e-a11y-helper';
 
 test.describe('Chain HQ Platform E2E Flow', () => {
   test('Phone + OTP login flow to Dashboard with Degraded Data Banner', async ({ page }) => {
+    await page.context().clearCookies(); // this test starts signed out
     await page.goto('http://localhost:3012/login');
     await checkA11y(page);
 

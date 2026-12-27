@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -58,7 +57,6 @@ import '../../features/loyalty/presentation/screens/loyalty_tiers_info_screen.da
 import '../../features/loyalty/presentation/screens/referral_screen.dart';
 import '../../features/loyalty/presentation/cubit/referral_cubit.dart';
 import '../../features/exit/presentation/exit_screen.dart';
-import '../../features/loyalty/presentation/loyalty_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';

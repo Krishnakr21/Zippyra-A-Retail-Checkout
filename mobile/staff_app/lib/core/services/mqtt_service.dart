@@ -46,6 +46,7 @@ class MqttService {
   Stream<DeviceAlertEvent> get alertStream => _alertController.stream;
   bool get isConnected => _isConnected;
   String? get pairedDeviceId => _pairedDeviceId;
+  String? get endpoint => _endpoint;
 
   /// Connects to AWS IoT Core MQTT broker using paired staff device credentials stored in SecureStorage.
   Future<void> connect() async {

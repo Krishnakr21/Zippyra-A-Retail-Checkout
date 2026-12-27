@@ -96,6 +96,7 @@ func (p *PostgresChainRepository) ListChains(ctx context.Context, statusFilter s
 	offsetIdx := len(args) + 2
 	args = append(args, pageSize, offset)
 
+	// #nosec G201 -- only fixed column names and numbered placeholders are formatted in; values are bound as args
 	dataQ := fmt.Sprintf(
 		`SELECT id, name, COALESCE(legal_entity_name,''), COALESCE(default_gstin_prefix,''), status, created_at, updated_at
 		 FROM chains WHERE %s ORDER BY created_at DESC LIMIT $%d OFFSET $%d`,

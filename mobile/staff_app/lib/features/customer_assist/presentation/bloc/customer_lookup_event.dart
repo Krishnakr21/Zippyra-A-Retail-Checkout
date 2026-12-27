@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'customer_lookup_state.dart';
 
 abstract class CustomerLookupEvent extends Equatable {
   const CustomerLookupEvent();
@@ -18,3 +19,13 @@ class LookupRequested extends CustomerLookupEvent {
 }
 
 class CustomerLookupReset extends CustomerLookupEvent {}
+
+/// Sent when staff pick one customer from several matches.
+class CustomerCandidateSelected extends CustomerLookupEvent {
+  final CustomerSummary customer;
+
+  const CustomerCandidateSelected(this.customer);
+
+  @override
+  List<Object?> get props => [customer];
+}

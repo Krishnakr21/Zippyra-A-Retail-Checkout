@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/zippyra/backend/shared/logger"
 )
@@ -28,7 +29,7 @@ func main() {
 	}
 
 	logger.Info("analytics-service listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, router); err != nil {
+	if err := (&http.Server{Addr: ":" + port, Handler: router, ReadHeaderTimeout: 10 * time.Second}).ListenAndServe(); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }

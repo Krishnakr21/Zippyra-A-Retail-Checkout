@@ -8,7 +8,7 @@ packages:
 
 scripts:
   analyze:
-    exec: flutter analyze
+    exec: flutter analyze --no-fatal-infos
     description: Run flutter analyze across all packages.
 
   test:

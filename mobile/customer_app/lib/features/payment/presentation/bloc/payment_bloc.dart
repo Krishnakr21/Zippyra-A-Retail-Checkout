@@ -2,10 +2,8 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:stream_transform/stream_transform.dart';
-import 'package:zippyra_core/zippyra_core.dart';
 
 import '../../data/razorpay_service.dart';
-import '../../domain/entities/payment_intent.dart';
 import '../../domain/usecases/check_pending_payment_use_case.dart';
 import '../../domain/usecases/estimate_split_use_case.dart';
 import '../../domain/usecases/get_payment_status_use_case.dart';
@@ -48,6 +46,16 @@ class PaymentBloc extends Bloc<PaymentEvent, PaymentState> {
     on<PaymentStatusPollTicked>(_onPaymentStatusPollTicked);
     on<PaymentDeepLinkReceived>(_onPaymentDeepLinkReceived);
     on<PendingPaymentCheckRequested>(_onPendingPaymentCheckRequested);
+    on<CheckoutStarted>((event, emit) => emit(PaymentCheckoutReady(
+          totalPaise: event.totalPaise,
+          estimatedPayablePaise: event.totalPaise,
+          selectedMethod: event.selectedMethod,
+        )));
+    on<_PaymentGatewayErrorReceived>((event, emit) {
+      if (state is PaymentProcessing) {
+        emit(PaymentFailed(event.message));
+      }
+    });
 
     _listenToRazorpayEvents();
   }
@@ -62,7 +70,7 @@ class PaymentBloc extends Bloc<PaymentEvent, PaymentState> {
     });
     _razorpayErrorSub = razorpayService!.onError.listen((response) {
       if (state is PaymentProcessing) {
-        emit(PaymentFailed(response.message ?? 'Payment cancelled or failed at gateway'));
+        add(_PaymentGatewayErrorReceived(response.message ?? 'Payment cancelled or failed at gateway'));
       }
     });
   }

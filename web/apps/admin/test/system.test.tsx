@@ -1,20 +1,20 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import SystemOpsPage from '../app/dashboard/system/page';
 
 // Mock useSystemOps hook
-const mockGetDlqTopics = jest.fn();
-const mockPeekDlqMessages = jest.fn();
-const mockReplayDlqMessages = jest.fn();
-const mockDiscardDlqMessages = jest.fn();
-const mockGetFeatureFlags = jest.fn();
-const mockCreateFeatureFlag = jest.fn();
-const mockUpdateFeatureFlag = jest.fn();
-const mockDeleteFeatureFlag = jest.fn();
-const mockGetCircuitBreakerStatus = jest.fn();
+const mockGetDlqTopics = vi.fn();
+const mockPeekDlqMessages = vi.fn();
+const mockReplayDlqMessages = vi.fn();
+const mockDiscardDlqMessages = vi.fn();
+const mockGetFeatureFlags = vi.fn();
+const mockCreateFeatureFlag = vi.fn();
+const mockUpdateFeatureFlag = vi.fn();
+const mockDeleteFeatureFlag = vi.fn();
+const mockGetCircuitBreakerStatus = vi.fn();
 
-jest.mock('@zippyra/hooks', () => ({
+vi.mock('@zippyra/hooks', () => ({
   useSystemOps: () => ({
     getDlqTopics: mockGetDlqTopics,
     peekDlqMessages: mockPeekDlqMessages,
@@ -30,7 +30,7 @@ jest.mock('@zippyra/hooks', () => ({
 
 describe('SystemOpsPage Component Tests', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockGetDlqTopics.mockResolvedValue({
       dlq_topics: [
         {

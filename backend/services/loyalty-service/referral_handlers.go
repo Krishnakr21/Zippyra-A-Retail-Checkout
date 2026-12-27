@@ -5,15 +5,16 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
 func extractUserID(r *http.Request) string {
-	if claims, ok := r.Context().Value("user_claims").(*jwt.Claims); ok && claims != nil && claims.UserID != "" {
+	if claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims); ok && claims != nil && claims.UserID != "" {
 		return claims.UserID
 	}
-	if claims, ok := r.Context().Value("user_claims").(*jwt.SessionClaims); ok && claims != nil && claims.UserID != "" {
+	if claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims); ok && claims != nil && claims.UserID != "" {
 		return claims.UserID
 	}
 	return ""

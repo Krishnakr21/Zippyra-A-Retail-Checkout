@@ -1,11 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { ERPCredentialModal } from '../src/ERPCredentialModal';
 
 describe('ERPCredentialModal Component Confirmation Test', () => {
   test('Requires confirmation checkbox before dismissal button is enabled', () => {
-    const onConfirmedMock = jest.fn();
+    const onConfirmedMock = vi.fn();
 
     render(
       <ERPCredentialModal

@@ -135,12 +135,4 @@ func (h *AgentHandler) AckQueue(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func parseHeaderToken(r *http.Request) string {
-	authHeader := r.Header.Get("Authorization")
-	if strings.HasPrefix(authHeader, "Bearer ") {
-		return strings.TrimPrefix(authHeader, "Bearer ")
-	}
-	return ""
-}
-
 var _ = fmt.Sprintf

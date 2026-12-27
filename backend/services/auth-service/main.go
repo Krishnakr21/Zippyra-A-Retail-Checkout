@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/zippyra/backend/shared/config"
 	"github.com/zippyra/backend/shared/db"
@@ -62,7 +63,7 @@ func main() {
 	// 6. Start Server
 	serverAddr := fmt.Sprintf(":%s", cfg.Port)
 	logger.Info("auth-service running on %s", serverAddr)
-	if err := http.ListenAndServe(serverAddr, router); err != nil {
+	if err := (&http.Server{Addr: serverAddr, Handler: router, ReadHeaderTimeout: 10 * time.Second}).ListenAndServe(); err != nil {
 		logger.Error("Server stopped: %v", err)
 	}
 }

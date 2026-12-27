@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/zippyra/backend/shared/logger"
 	"net/http"
 	"os"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/audit"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -35,12 +37,12 @@ func NewBulkImportHandler(repo Repository, auditPub *audit.Publisher) *BulkImpor
 }
 
 func (h *BulkImportHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
@@ -76,7 +78,7 @@ func (h *BulkImportHandler) HandleBulkImport(w http.ResponseWriter, r *http.Requ
 	}
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       claims.UserID,
 			ActionType:    "chain_hq.bulk_import_started",
 			TargetType:    "chain_bulk_import_job",
@@ -84,15 +86,17 @@ func (h *BulkImportHandler) HandleBulkImport(w http.ResponseWriter, r *http.Requ
 			SourceService: "chain-hq-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"chain_id": claims.ChainID, "stores_count": len(targetStoreIDs)},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"job_id":             job.ID,
-		"status":             job.Status,
-		"per_store_job_ids":  perStoreJobs,
+		"job_id":              job.ID,
+		"status":              job.Status,
+		"per_store_job_ids":   perStoreJobs,
 		"target_stores_count": len(targetStoreIDs),
 	})
 }

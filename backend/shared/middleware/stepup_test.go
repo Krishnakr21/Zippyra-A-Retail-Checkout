@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -23,7 +24,7 @@ func TestRequireStepUp_FreshToken_AllowsAccess(t *testing.T) {
 	}
 
 	req := httptest.NewRequest("POST", "/protected", nil)
-	ctx := context.WithValue(req.Context(), "user_claims", claims)
+	ctx := context.WithValue(req.Context(), ctxkeys.UserClaims, claims)
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 
@@ -48,7 +49,7 @@ func TestRequireStepUp_StaleToken_Returns403StepUpRequired(t *testing.T) {
 	}
 
 	req := httptest.NewRequest("POST", "/protected", nil)
-	ctx := context.WithValue(req.Context(), "user_claims", claims)
+	ctx := context.WithValue(req.Context(), ctxkeys.UserClaims, claims)
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 
@@ -72,7 +73,7 @@ func TestRequireStepUp_NonAdminUserType_Returns403(t *testing.T) {
 	}
 
 	req := httptest.NewRequest("POST", "/protected", nil)
-	ctx := context.WithValue(req.Context(), "user_claims", claims)
+	ctx := context.WithValue(req.Context(), ctxkeys.UserClaims, claims)
 	req = req.WithContext(ctx)
 	w := httptest.NewRecorder()
 

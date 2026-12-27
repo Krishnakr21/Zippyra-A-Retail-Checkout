@@ -153,6 +153,7 @@ func (c *PaymentConfirmedConsumer) processCoreOrder(ctx context.Context, payload
 
 	// Step 5: Async non-blocking invoice generation (invoice failure NEVER fails the order)
 	if c.invoiceSvc != nil {
+		// #nosec G118 -- background work must outlive the request that started it
 		go func(orderID string) {
 			asyncCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()

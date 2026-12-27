@@ -1,0 +1,16 @@
+run:
+  timeout: 5m
+
+linters-settings:
+  errcheck:
+    # Nothing useful can be done with these errors: the response has already
+    # started, or the transaction was already committed.
+    exclude-functions:
+      - (*encoding/json.Encoder).Encode
+      - (net/http.ResponseWriter).Write
+      - (*database/sql.Tx).Rollback
+
+issues:
+  # Report everything, so fixing one finding does not reveal more next time.
+  max-issues-per-linter: 0
+  max-same-issues: 0

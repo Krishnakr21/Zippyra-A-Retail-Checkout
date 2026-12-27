@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -81,7 +82,7 @@ func TestOfferScopeEnforcement(t *testing.T) {
 			IsActive:          true,
 			CreatedBy:         "owner-1",
 		}
-		_ = repo.CreateOffer(nil, chainWideOffer)
+		_ = repo.CreateOffer(context.Background(), chainWideOffer)
 
 		// 2. MANAGER tries to PUT update it
 		updateBody := UpdateOfferRequest{

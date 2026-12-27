@@ -11,18 +11,18 @@ import (
 )
 
 type DLQTopicSummary struct {
-	TopicName             string `json:"topic_name"`
-	MessageCount          int64  `json:"message_count"`
-	OldestMessageAgeSec   int64  `json:"oldest_message_age_seconds"`
+	TopicName           string `json:"topic_name"`
+	MessageCount        int64  `json:"message_count"`
+	OldestMessageAgeSec int64  `json:"oldest_message_age_seconds"`
 }
 
 type DLQMessage struct {
-	Topic     string                 `json:"topic"`
-	Offset    int64                  `json:"offset"`
-	Key       string                 `json:"key"`
-	Value     interface{}            `json:"value"`
-	Headers   map[string]string      `json:"headers,omitempty"`
-	Timestamp time.Time              `json:"timestamp"`
+	Topic     string            `json:"topic"`
+	Offset    int64             `json:"offset"`
+	Key       string            `json:"key"`
+	Value     interface{}       `json:"value"`
+	Headers   map[string]string `json:"headers,omitempty"`
+	Timestamp time.Time         `json:"timestamp"`
 }
 
 type KafkaAdminClient struct {
@@ -41,6 +41,9 @@ func NewKafkaAdminClient(brokers string) *KafkaAdminClient {
 func (c *KafkaAdminClient) ListDLQTopics(ctx context.Context) ([]DLQTopicSummary, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -66,6 +69,9 @@ func (c *KafkaAdminClient) ListDLQTopics(ctx context.Context) ([]DLQTopicSummary
 func (c *KafkaAdminClient) PeekDLQMessages(ctx context.Context, topic string, limit int, discardedOffsets map[int64]bool) ([]DLQMessage, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	if limit <= 0 {
 		limit = 20

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/featureflags"
 	"github.com/zippyra/backend/shared/jwt"
@@ -32,7 +33,7 @@ func NewGRNHandler(repo Repository, inventoryClient InventoryClient, qcClient QC
 
 func (h *GRNHandler) CreateGRNHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value("user_claims").(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
 
 	var req CreateGRNRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -158,11 +159,7 @@ func (h *GRNHandler) UpdateQCHandler(w http.ResponseWriter, r *http.Request) {
 	if h.qcClient != nil {
 		var updates []QCLineItemUpdatePayload
 		for _, u := range req.LineItemUpdates {
-			updates = append(updates, QCLineItemUpdatePayload{
-				GRNLineItemID: u.GRNLineItemID,
-				QCStatus:      u.QCStatus,
-				QCNote:        u.QCNote,
-			})
+			updates = append(updates, QCLineItemUpdatePayload(u))
 		}
 		if _, err := h.qcClient.UpdateReview(ctx, grnID, updates); err != nil {
 			logger.Error("Failed to update QC review in qc-service: %v", err)
@@ -316,9 +313,9 @@ func (h *GRNHandler) CompleteGRNHandler(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"grn_id":         grnID,
-		"status":         GRNStatusCompleted,
-		"items_applied":  applyResp.ItemsApplied,
+		"grn_id":          grnID,
+		"status":          GRNStatusCompleted,
+		"items_applied":   applyResp.ItemsApplied,
 		"items_requested": applyResp.ItemsRequested,
 	})
 }

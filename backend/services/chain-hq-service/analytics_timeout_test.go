@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -29,7 +30,7 @@ func TestDashboard_AnalyticsTimeout_Returns200WithAnalyticsUnavailableFlag(t *te
 	}
 
 	req := httptest.NewRequest("GET", "/v1/chain-hq/dashboard", nil)
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 	w := httptest.NewRecorder()
 
 	handler.HandleDashboard(w, req)

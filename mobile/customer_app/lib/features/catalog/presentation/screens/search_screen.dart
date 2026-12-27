@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../cart/presentation/bloc/cart_bloc.dart';
 
 class SearchScreen extends StatefulWidget {
   final String storeId;
@@ -476,39 +474,42 @@ class _SearchScreenState extends State<SearchScreen> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: Column(
-            children: _trendingItems.asMap().entries.map((entry) {
-              final idx = entry.key;
-              final item = entry.value;
-              final tagBg = Color(int.parse(item['tagColor']!));
-              final tagText = Color(int.parse(item['textColor']!));
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: _trendingItems.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final item = entry.value;
+                final tagBg = Color(int.parse(item['tagColor']!));
+                final tagText = Color(int.parse(item['textColor']!));
 
-              return Column(
-                children: [
-                  ListTile(
-                    leading: Text(item['icon']!, style: const TextStyle(fontSize: 22)),
-                    title: Text(
-                      item['title']!,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
-                    ),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: tagBg,
-                        borderRadius: BorderRadius.circular(12),
+                return Column(
+                  children: [
+                    ListTile(
+                      leading: Text(item['icon']!, style: const TextStyle(fontSize: 22)),
+                      title: Text(
+                        item['title']!,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
                       ),
-                      child: Text(
-                        item['tag']!,
-                        style: TextStyle(color: tagText, fontSize: 10, fontWeight: FontWeight.w800),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: tagBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          item['tag']!,
+                          style: TextStyle(color: tagText, fontSize: 10, fontWeight: FontWeight.w800),
+                        ),
                       ),
+                      onTap: () => _executeSearch(item['title']!),
                     ),
-                    onTap: () => _executeSearch(item['title']!),
-                  ),
-                  if (idx < _trendingItems.length - 1)
-                    const Divider(height: 1, indent: 16, endIndent: 16, color: Color(0xFFF1F5F9)),
-                ],
-              );
-            }).toList(),
+                    if (idx < _trendingItems.length - 1)
+                      const Divider(height: 1, indent: 16, endIndent: 16, color: Color(0xFFF1F5F9)),
+                  ],
+                );
+              }).toList(),
+            ),
           ),
         ),
       ],

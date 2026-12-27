@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -29,7 +30,7 @@ func TestBulkImport_InitiateAndPollStatus_Success(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("POST", "/v1/chain-hq/catalog/bulk-import", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 	w := httptest.NewRecorder()
 
 	handler.HandleBulkImport(w, req)
@@ -44,7 +45,7 @@ func TestBulkImport_InitiateAndPollStatus_Success(t *testing.T) {
 
 	// Poll status
 	reqStatus := httptest.NewRequest("GET", "/v1/chain-hq/catalog/bulk-import/"+jobID+"/status", nil)
-	reqStatus = reqStatus.WithContext(context.WithValue(reqStatus.Context(), "user_claims", claims))
+	reqStatus = reqStatus.WithContext(context.WithValue(reqStatus.Context(), ctxkeys.UserClaims, claims))
 	reqStatus = mux.SetURLVars(reqStatus, map[string]string{"id": jobID})
 	wStatus := httptest.NewRecorder()
 
