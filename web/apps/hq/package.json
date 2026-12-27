@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@zippyra/auth": "workspace:*",
     "@zippyra/rate-limit": "workspace:*",
     "@zippyra/ui": "workspace:*",
     "next": "^14.1.0",

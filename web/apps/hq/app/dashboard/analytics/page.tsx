@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   RevenueTrendChart,
   FunnelChart,
   SalesPeriodData,
   FunnelStageItem,
 } from '@zippyra/ui';
+import { LoadError } from '../../components/LoadError';
+import { useChainData } from '../../lib/useChainData';
 
 interface StoreBreakdownItem {
   store_id: string;
@@ -26,142 +28,37 @@ export default function HQAnalyticsPage() {
   // Selected store for drill-down view (null = chain-wide summary view)
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
 
-  // Chain-wide Sales Trend State
-  const [salesData, setSalesData] = useState<SalesPeriodData[]>([]);
-  const [salesLoading, setSalesLoading] = useState(true);
+  const range = `date_from=${dateFrom}&date_to=${dateTo}`;
 
-  // Per-store Breakdown State
-  const [storeBreakdown, setStoreBreakdown] = useState<StoreBreakdownItem[]>([]);
-  const [summaryLoading, setSummaryLoading] = useState(true);
+  const sales = useChainData<SalesPeriodData[]>(
+    `/v1/chain-hq/analytics/sales?${range}&granularity=${granularity}${selectedStoreId ? `&store_id=${selectedStoreId}` : ''}`,
+    (json) =>
+      (Array.isArray(json) ? json : json.data || []).map((item: any) => ({
+        period: item.period,
+        revenuePaise: item.revenue_paise || 0,
+        orderCount: item.order_count || 0,
+        discountPaise: item.discount_paise || 0,
+      })),
+    []
+  );
 
-  // Drill-down Store Funnel State
-  const [storeFunnelData, setStoreFunnelData] = useState<FunnelStageItem[]>([]);
-  const [storeFunnelLoading, setStoreFunnelLoading] = useState(false);
+  const breakdown = useChainData<StoreBreakdownItem[]>(
+    `/v1/chain-hq/analytics/chain-summary?${range}`,
+    (json) => json.by_store || [],
+    []
+  );
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('hq_access_token') || '' : '';
-
-  const getHeaders = () => ({
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  });
-
-  // Fetch Chain-wide Sales Trend
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchSales() {
-      setSalesLoading(true);
-      try {
-        const storeParam = selectedStoreId ? `&store_id=${selectedStoreId}` : '';
-        const url = `http://localhost:8016/v1/chain-hq/analytics/sales?date_from=${dateFrom}&date_to=${dateTo}&granularity=${granularity}${storeParam}`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          const list = Array.isArray(json) ? json : json.data || [];
-          setSalesData(
-            list.map((item: any) => ({
-              period: item.period,
-              revenuePaise: item.revenue_paise || 0,
-              orderCount: item.order_count || 0,
-              discountPaise: item.discount_paise || 0,
-            }))
-          );
-        }
-      } catch (err) {
-        if (isMounted) {
-          setSalesData([
-            { period: '2026-07-01', revenuePaise: 4500000, orderCount: 150 },
-            { period: '2026-07-08', revenuePaise: 8200000, orderCount: 280 },
-            { period: '2026-07-15', revenuePaise: 12500000, orderCount: 420 },
-            { period: '2026-07-22', revenuePaise: 9800000, orderCount: 350 },
-            { period: '2026-07-29', revenuePaise: 15400000, orderCount: 500 },
-          ]);
-        }
-      } finally {
-        if (isMounted) setSalesLoading(false);
-      }
-    }
-
-    fetchSales();
-    return () => {
-      isMounted = false;
-    };
-  }, [dateFrom, dateTo, granularity, selectedStoreId]);
-
-  // Fetch Chain Summary / Per-Store Breakdown
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchChainSummary() {
-      setSummaryLoading(true);
-      try {
-        const url = `http://localhost:8016/v1/chain-hq/analytics/chain-summary?date_from=${dateFrom}&date_to=${dateTo}`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          setStoreBreakdown(json.by_store || []);
-        }
-      } catch (err) {
-        if (isMounted) {
-          setStoreBreakdown([
-            { store_id: 'store-001', store_name: 'Metro Flagship (Indiranagar)', revenue_paise: 24500000, order_count: 820 },
-            { store_id: 'store-002', store_name: 'Koramangala Hub', revenue_paise: 18200000, order_count: 610 },
-            { store_id: 'store-003', store_name: 'Whitefield Tech Park', revenue_paise: 7700000, order_count: 270 },
-          ]);
-        }
-      } finally {
-        if (isMounted) setSummaryLoading(false);
-      }
-    }
-
-    fetchChainSummary();
-    return () => {
-      isMounted = false;
-    };
-  }, [dateFrom, dateTo]);
-
-  // Fetch Funnel when a specific store detail is selected
-  useEffect(() => {
-    if (!selectedStoreId) return;
-    let isMounted = true;
-
-    async function fetchStoreFunnel() {
-      setStoreFunnelLoading(true);
-      try {
-        const url = `http://localhost:8020/v1/analytics/funnel?store_id=${selectedStoreId}&date_from=${dateFrom}&date_to=${dateTo}`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          const list = Array.isArray(json) ? json : json.stages || [];
-          setStoreFunnelData(
-            list.map((item: any) => ({
-              stage: item.stage,
-              sessionCount: item.session_count || 0,
-              conversionFromPreviousPercent: item.conversion_from_previous_percent || 0,
-            }))
-          );
-        }
-      } catch (err) {
-        if (isMounted) {
-          setStoreFunnelData([
-            { stage: 'SESSION_STARTED', sessionCount: 500, conversionFromPreviousPercent: 100 },
-            { stage: 'CHECKOUT_INITIATED', sessionCount: 380, conversionFromPreviousPercent: 76 },
-            { stage: 'PAYMENT_CONFIRMED', sessionCount: 350, conversionFromPreviousPercent: 92.1 },
-            { stage: 'ORDER_COMPLETED', sessionCount: 348, conversionFromPreviousPercent: 99.4 },
-            { stage: 'EXIT_VALIDATED', sessionCount: 345, conversionFromPreviousPercent: 99.1 },
-          ]);
-        }
-      } finally {
-        if (isMounted) setStoreFunnelLoading(false);
-      }
-    }
-
-    fetchStoreFunnel();
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedStoreId, dateFrom, dateTo]);
+  // Only loaded once a store is selected
+  const funnel = useChainData<FunnelStageItem[]>(
+    selectedStoreId ? `/v1/analytics/funnel?store_id=${selectedStoreId}&${range}` : null,
+    (json) =>
+      (Array.isArray(json) ? json : json.stages || []).map((item: any) => ({
+        stage: item.stage,
+        sessionCount: item.session_count || 0,
+        conversionFromPreviousPercent: item.conversion_from_previous_percent || 0,
+      })),
+    []
+  );
 
   return (
     <div className="space-y-8" data-testid="hq-analytics-page">
@@ -209,13 +106,15 @@ export default function HQAnalyticsPage() {
         </div>
       </div>
 
+      <LoadError message={sales.error || breakdown.error || funnel.error} />
+
       {/* Chain-wide Revenue Trend */}
       <section data-testid="section-hq-revenue-trend">
         <RevenueTrendChart
-          data={salesData}
+          data={sales.data}
           granularity={granularity}
           onGranularityChange={(g) => setGranularity(g)}
-          loading={salesLoading}
+          loading={sales.loading}
           title={selectedStoreId ? `Store Revenue Trend (${selectedStoreId})` : 'Chain Aggregate Revenue & Order Trends'}
         />
       </section>
@@ -224,8 +123,8 @@ export default function HQAnalyticsPage() {
       {selectedStoreId && (
         <section data-testid="section-store-funnel-drilldown">
           <FunnelChart
-            stages={storeFunnelData}
-            loading={storeFunnelLoading}
+            stages={funnel.data}
+            loading={funnel.loading}
             title={`Store Conversion Funnel (${selectedStoreId})`}
           />
         </section>
@@ -240,12 +139,12 @@ export default function HQAnalyticsPage() {
           </p>
         </div>
 
-        {summaryLoading ? (
+        {breakdown.loading ? (
           <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
             <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-indigo-500 mr-3" />
             Loading store breakdown...
           </div>
-        ) : storeBreakdown.length === 0 ? (
+        ) : breakdown.data.length === 0 ? (
           <div className="h-32 flex items-center justify-center text-slate-500 text-sm border border-dashed border-slate-800 rounded-xl">
             No store metrics returned for selected date range.
           </div>
@@ -262,7 +161,7 @@ export default function HQAnalyticsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
-                {storeBreakdown.map((s) => (
+                {breakdown.data.map((s) => (
                   <tr
                     key={s.store_id}
                     className={`hover:bg-slate-800/40 transition-colors ${

@@ -2,16 +2,36 @@ import { defineConfig, devices } from '@playwright/test';
 
 const apps = [
   { name: 'retailer', port: 3010 },
-  { name: 'admin', port: 3011, sessionCookie: 'admin_session' },
-  { name: 'hq', port: 3012, sessionCookie: 'hq_session' },
+  {
+    name: 'admin',
+    port: 3011,
+    cookie: 'admin_session',
+    saved: { admin_token: 'e2e', admin_user: { id: 'a1', name: 'E2E Admin', email: 'e2e@zippyra.com', role: 'SUPER_ADMIN' } },
+  },
+  {
+    name: 'hq',
+    port: 3012,
+    cookie: 'hq_session',
+    saved: { hq_access_token: 'e2e', hq_user: { id: 'u1', chain_id: 'chain-001', name: 'E2E Owner', role: 'OWNER' } },
+  },
 ];
 
-// The admin and HQ middleware redirects to /login unless a session cookie exists.
-const signedIn = (cookie?: string) => ({
+// Admin and HQ tests start signed in, with what a real login leaves in the browser.
+const signedIn = ({ port, cookie, saved }: (typeof apps)[number]) => ({
   cookies: cookie
-    ? [{ name: cookie, value: 'e2e', domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const }]
+    ? [{ name: cookie, value: '1', domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const }]
     : [],
-  origins: [],
+  origins: saved
+    ? [
+        {
+          origin: `http://localhost:${port}`,
+          localStorage: Object.entries(saved).map(([name, value]) => ({
+            name,
+            value: typeof value === 'string' ? value : JSON.stringify(value),
+          })),
+        },
+      ]
+    : [],
 });
 
 // Runs against the production build, so run `pnpm build` first.
@@ -21,10 +41,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure' },
-  projects: apps.map(({ name, sessionCookie }) => ({
-    name,
-    testMatch: `${name}/e2e/**/*.spec.ts`,
-    use: { storageState: signedIn(sessionCookie) },
+  projects: apps.map((app) => ({
+    name: app.name,
+    testMatch: `${app.name}/e2e/**/*.spec.ts`,
+    use: { storageState: signedIn(app) },
   })),
   webServer: apps.map(({ name, port }) => ({
     command: `pnpm --filter "./apps/${name}" start`,

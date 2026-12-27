@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, ConfirmDialog, ERPCredentialModal } from "@zippyra/ui";
+import { errorMessage } from "@zippyra/auth";
+import { hqSession, useHqUser } from "../../lib/session";
 
 export interface ERPConnectionItem {
   id: string;
@@ -19,8 +21,9 @@ export interface ERPConnectionItem {
 }
 
 export default function HQERPPage() {
-  const chainId = "chain-001";
-  const [userRole, setUserRole] = useState<string>("OWNER"); // Default to OWNER, can switch for testing/role gating
+  const user = useHqUser();
+  const chainId = user?.chain_id ?? "";
+  const userRole = user?.role ?? "";
 
   const [connections, setConnections] = useState<ERPConnectionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,12 +57,7 @@ export default function HQERPPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/v1/integration/connections?chain_id=${chainId}`, {
-        headers: {
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
-        },
-      });
+      const res = await hqSession.fetch(`/v1/integration/connections?chain_id=${chainId}`);
       if (res.ok) {
         const data = await res.json();
         setConnections(data.connections || []);
@@ -74,8 +72,8 @@ export default function HQERPPage() {
   };
 
   useEffect(() => {
-    fetchConnections();
-  }, [userRole]);
+    if (chainId) fetchConnections();
+  }, [chainId]);
 
   // Handle ERP Type change auto-suggestion for mode
   const handleErpTypeChange = (type: "SAP" | "TALLY" | "BUSY") => {
@@ -110,20 +108,16 @@ export default function HQERPPage() {
     }
 
     try {
-      const res = await fetch("/v1/integration/connections", {
+      const res = await hqSession.fetch("/v1/integration/connections", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
-          "X-User-ID": "usr-owner-1",
         },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || `Failed to create connection: HTTP ${res.status}`);
+        throw new Error(await errorMessage(res, `Failed to create connection: HTTP ${res.status}`));
       }
 
       const data = await res.json();
@@ -147,12 +141,10 @@ export default function HQERPPage() {
   const handleToggleStatus = async (conn: ERPConnectionItem) => {
     const newStatus = conn.status === "PAUSED" ? "ACTIVE" : "PAUSED";
     try {
-      const res = await fetch(`/v1/integration/connections/${conn.id}`, {
+      const res = await hqSession.fetch(`/v1/integration/connections/${conn.id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
         },
         body: JSON.stringify({ status: newStatus }),
       });
@@ -166,12 +158,8 @@ export default function HQERPPage() {
 
   const handleRotateSecret = async (conn: ERPConnectionItem) => {
     try {
-      const res = await fetch(`/v1/integration/connections/${conn.id}/rotate-secret`, {
+      const res = await hqSession.fetch(`/v1/integration/connections/${conn.id}/rotate-secret`, {
         method: "POST",
-        headers: {
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
-        },
       });
 
       if (res.ok) {
@@ -220,20 +208,6 @@ export default function HQERPPage() {
         </div>
 
         <div className="flex items-center space-x-4">
-          {/* Role simulation selector for testing/verifying gating */}
-          <div className="flex items-center space-x-2 text-xs text-slate-400">
-            <span>Simulate Role:</span>
-            <select
-              value={userRole}
-              onChange={(e) => setUserRole(e.target.value)}
-              className="px-2 py-1 bg-slate-800 border border-slate-700 rounded text-slate-200 text-xs"
-            >
-              <option value="OWNER">OWNER</option>
-              <option value="FINANCE">FINANCE</option>
-              <option value="OPERATIONS">OPERATIONS</option>
-            </select>
-          </div>
-
           {/* New Connection Button - OWNER role only */}
           {userRole === "OWNER" && (
             <button

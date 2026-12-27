@@ -1,8 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { StepUpPrompt } from '../components/StepUpPrompt';
+import { adminSession, type AdminUser } from '../lib/session';
 
 const navSections = [
   {
@@ -29,10 +31,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const pathname = usePathname();
 
+  const [admin, setAdmin] = useState<AdminUser | null>(null);
+
+  useEffect(() => {
+    const saved = adminSession.user();
+    setAdmin(saved);
+    if (!saved) {
+      // The cookie can outlive the saved login, for example after clearing site data.
+      adminSession.clear();
+      router.replace('/login');
+    }
+  }, [router]);
+
   const handleLogout = async () => {
-    document.cookie = 'admin_session=; path=/; max-age=0';
+    await adminSession.fetch('/v1/admin-auth/logout', { method: 'POST' }).catch(() => null);
+    adminSession.clear();
     router.push('/login');
   };
+
+  const displayName = admin?.name || admin?.email || 'Admin';
+  const initials = displayName.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join('');
 
   return (
     <div className="app-shell">
@@ -74,14 +92,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main content area */}
       <div className="main-content">
         <header className="topnav">
-          <div className="topnav-left">
-            <div className="dev-banner" style={{ margin: 0, padding: '0.375rem 0.75rem', fontSize: '0.75rem' }}>
-              ⚠ Mock Auth Active
-            </div>
-          </div>
+          <div className="topnav-left" />
           <div className="topnav-right">
-            <span style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Dev Admin</span>
-            <div className="topnav-avatar">DA</div>
+            <span style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
+              {displayName}{admin ? ` (${admin.role.replace('_', ' ').toLowerCase()})` : ''}
+            </span>
+            <div className="topnav-avatar">{initials}</div>
           </div>
         </header>
 
@@ -89,6 +105,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </div>
       </div>
+      <StepUpPrompt />
     </div>
   );
 }

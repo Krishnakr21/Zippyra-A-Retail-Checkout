@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { getAdminToken, useStepUp } from "../../../hooks/useStepUp";
+import { useStepUp } from "../../../hooks/useStepUp";
+import { adminSession } from "../../../lib/session";
 
 interface DPDPRequest {
   id: string;
@@ -32,7 +33,7 @@ export default function DPDPRequestsPage() {
 
   const fetchRequests = async () => {
     try {
-      const res = await fetch("/v1/compliance/requests");
+      const res = await adminSession.fetch("/v1/compliance/requests");
       if (res.ok) {
         const data = await res.json();
         const list: DPDPRequest[] = data.requests || [];
@@ -76,9 +77,9 @@ export default function DPDPRequestsPage() {
 
   const handleStartRequest = async (reqId: string) => {
     try {
-      const res = await fetch(`/v1/compliance/dpdp/requests/${reqId}/review`, {
+      const res = await adminSession.fetch(`/v1/compliance/dpdp/requests/${reqId}/review`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAdminToken() ?? ""}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "IN_PROGRESS" }),
       });
       await reportResult(res, "Could not start the request");
@@ -97,11 +98,10 @@ export default function DPDPRequestsPage() {
     setShowConfirmDialog(false);
     if (!selectedDeleteReq) return;
 
-    openStepUpModal(async (token) => {
+    openStepUpModal(async () => {
       try {
-        const res = await fetch(`/v1/compliance/requests/${selectedDeleteReq.id}/process-deletion`, {
+        const res = await adminSession.fetch(`/v1/compliance/requests/${selectedDeleteReq.id}/process-deletion`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
         });
         await reportResult(res, "Could not process the deletion");
       } catch (err) {

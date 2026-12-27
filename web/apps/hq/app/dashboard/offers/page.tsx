@@ -2,10 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { OfferTable, OfferForm, OfferTableItem, OfferFormValues } from "@zippyra/ui";
+import { errorMessage } from "@zippyra/auth";
+import { hqSession, useHqUser } from "../../lib/session";
 
 export default function ChainHQOffersPage() {
-  const chainId = "chain-001";
-  const [userRole, setUserRole] = useState<string>("OWNER"); // Default to OWNER, can switch for testing/viewing
+  const user = useHqUser();
+  const chainId = user?.chain_id ?? "";
+  const userRole = user?.role ?? "";
 
   const [offers, setOffers] = useState<OfferTableItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,12 +21,7 @@ export default function ChainHQOffersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/v1/cart/admin/offers?chain_id=${chainId}`, {
-        headers: {
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
-        },
-      });
+      const res = await hqSession.fetch(`/v1/cart/admin/offers?chain_id=${chainId}`);
       if (res.ok) {
         const data = await res.json();
         setOffers(data.offers || []);
@@ -38,8 +36,8 @@ export default function ChainHQOffersPage() {
   };
 
   useEffect(() => {
-    fetchOffers();
-  }, [userRole]);
+    if (chainId) fetchOffers();
+  }, [chainId]);
 
   const handleCreateSubmit = async (values: OfferFormValues) => {
     const payload = {
@@ -48,19 +46,16 @@ export default function ChainHQOffersPage() {
       store_id: null, // Chain-wide offer
     };
 
-    const res = await fetch("/v1/cart/admin/offers", {
+    const res = await hqSession.fetch("/v1/cart/admin/offers", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-User-Role": userRole,
-        "X-Chain-ID": chainId,
       },
       body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Failed to create chain-wide offer: HTTP ${res.status}`);
+      throw new Error(await errorMessage(res, `Failed to create chain-wide offer: HTTP ${res.status}`));
     }
 
     setShowFormModal(false);
@@ -70,19 +65,16 @@ export default function ChainHQOffersPage() {
   const handleEditSubmit = async (values: OfferFormValues) => {
     if (!editingOffer) return;
 
-    const res = await fetch(`/v1/cart/admin/offers/${editingOffer.id}`, {
+    const res = await hqSession.fetch(`/v1/cart/admin/offers/${editingOffer.id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
-        "X-User-Role": userRole,
-        "X-Chain-ID": chainId,
       },
       body: JSON.stringify(values),
     });
 
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Failed to update offer: HTTP ${res.status}`);
+      throw new Error(await errorMessage(res, `Failed to update offer: HTTP ${res.status}`));
     }
 
     setEditingOffer(null);
@@ -91,12 +83,10 @@ export default function ChainHQOffersPage() {
 
   const handleToggle = async (offer: OfferTableItem, isActive: boolean) => {
     try {
-      const res = await fetch(`/v1/cart/admin/offers/${offer.id}/toggle`, {
+      const res = await hqSession.fetch(`/v1/cart/admin/offers/${offer.id}/toggle`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
         },
         body: JSON.stringify({ is_active: isActive }),
       });
@@ -110,12 +100,8 @@ export default function ChainHQOffersPage() {
 
   const handleDelete = async (offer: OfferTableItem) => {
     try {
-      const res = await fetch(`/v1/cart/admin/offers/${offer.id}`, {
+      const res = await hqSession.fetch(`/v1/cart/admin/offers/${offer.id}`, {
         method: "DELETE",
-        headers: {
-          "X-User-Role": userRole,
-          "X-Chain-ID": chainId,
-        },
       });
       if (res.ok) {
         fetchOffers();
@@ -137,20 +123,6 @@ export default function ChainHQOffersPage() {
         </div>
 
         <div className="flex items-center space-x-4">
-          {/* Role simulation selector for testing/verifying gating */}
-          <div className="flex items-center space-x-2 text-xs text-slate-400">
-            <span>Simulate Role:</span>
-            <select
-              value={userRole}
-              onChange={(e) => setUserRole(e.target.value)}
-              className="px-2 py-1 bg-slate-800 border border-slate-700 rounded text-slate-200 text-xs"
-            >
-              <option value="OWNER">OWNER</option>
-              <option value="FINANCE">FINANCE</option>
-              <option value="OPERATIONS">OPERATIONS</option>
-            </select>
-          </div>
-
           {/* New Chain-Wide Offer button - ONLY visible for OWNER role */}
           {userRole === "OWNER" && (
             <button

@@ -1,37 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { LoadError } from '../../components/LoadError';
+import { useChainData } from '../../lib/useChainData';
 
 export default function InterStoreTransfersPage() {
-  const [transfers, setTransfers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchTransfers() {
-      try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch('http://localhost:8016/v1/chain-hq/transfers', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setTransfers(json.transfers || []);
-        } else {
-          throw new Error('Failed to fetch transfers');
-        }
-      } catch (err) {
-        // Mock fallback data for testing
-        setTransfers([
-          { id: 'tr-101', source_store_id: 'Reliance Digital Flagship (Mumbai)', dest_store_id: 'Reliance Digital Express (Delhi)', status: 'IN_TRANSIT', items_count: 15, created_at: new Date().toISOString() },
-          { id: 'tr-102', source_store_id: 'Reliance Smart Superstore (Bengaluru)', dest_store_id: 'Reliance Digital Flagship (Mumbai)', status: 'RECEIVED', items_count: 42, created_at: new Date().toISOString() },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchTransfers();
-  }, []);
+  const { data: transfers, loading, error } = useChainData<any[]>('/v1/chain-hq/transfers', (json) => json.transfers || [], []);
 
   return (
     <div className="space-y-6">
@@ -50,6 +24,8 @@ export default function InterStoreTransfersPage() {
           </select>
         </div>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">

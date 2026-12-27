@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { adminSession } from '../../lib/session';
 
 interface Store {
   id: string;
@@ -16,7 +17,6 @@ interface Store {
   created_at: string;
 }
 
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8091';
 
 export default function StoresListPage() {
   return (
@@ -51,9 +51,7 @@ function StoresListPageContent() {
       if (search) params.set('search', search);
       if (statusFilter) params.set('status', statusFilter);
 
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores?${params}`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' }
-      });
+      const res = await adminSession.fetch(`/v1/admin-store/stores?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setStores(data.stores || []);

@@ -1,11 +1,19 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { errorMessage } from '@zippyra/auth';
+import { LoadError } from '../../components/LoadError';
+import { hqSession, useHqUser } from '../../lib/session';
+import { useChainData } from '../../lib/useChainData';
 
 export default function ChainUsersPage() {
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [users, setUsers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const currentUser = useHqUser();
+  const {
+    data: users,
+    loading,
+    error: loadError,
+    reload,
+  } = useChainData<any[]>('/v1/chain-hq/users', (json) => json.users || [], []);
   const [showInviteModal, setShowInviteModal] = useState(false);
 
   // Invite Form state
@@ -14,45 +22,6 @@ export default function ChainUsersPage() {
   const [inviteRole, setInviteRole] = useState<'FINANCE' | 'OPERATIONS'>('FINANCE');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const raw = localStorage.getItem('hq_user');
-    if (raw) {
-      try {
-        setCurrentUser(JSON.parse(raw));
-      } catch (e) {
-        setCurrentUser({ id: 'owner-001', role: 'OWNER' });
-      }
-    } else {
-      setCurrentUser({ id: 'owner-001', role: 'OWNER' });
-    }
-
-    fetchUsers();
-  }, []);
-
-  async function fetchUsers() {
-    try {
-      const token = localStorage.getItem('hq_access_token');
-      const res = await fetch('http://localhost:8016/v1/chain-hq/users', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        setUsers(json.users || []);
-      } else {
-        throw new Error('Failed to fetch users');
-      }
-    } catch (err) {
-      // Mock fallback data for testing
-      setUsers([
-        { id: 'owner-001', name: 'Mukesh Ambani', phone: '+919876543210', role: 'OWNER', is_active: true },
-        { id: 'user-002', name: 'Venkatesh CFO', phone: '+919876543211', role: 'FINANCE', is_active: true },
-        { id: 'user-003', name: 'Ramesh Operations', phone: '+919876543212', role: 'OPERATIONS', is_active: true },
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   const isOwner = currentUser?.role === 'OWNER';
 
   const handleInvite = async (e: React.FormEvent) => {
@@ -60,13 +29,9 @@ export default function ChainUsersPage() {
     setError('');
 
     try {
-      const token = localStorage.getItem('hq_access_token');
-      const res = await fetch('http://localhost:8016/v1/chain-hq/users', {
+      const res = await hqSession.fetch('/v1/chain-hq/users', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: invitePhone,
           name: inviteName,
@@ -74,15 +39,12 @@ export default function ChainUsersPage() {
         }),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error?.message || 'Failed to invite user');
-      }
+      if (!res.ok) throw new Error(await errorMessage(res, 'Failed to invite user'));
 
       setShowInviteModal(false);
       setInvitePhone('');
       setInviteName('');
-      fetchUsers();
+      reload();
     } catch (err: any) {
       setError(err.message || 'Failed to invite user');
     }
@@ -90,18 +52,10 @@ export default function ChainUsersPage() {
 
   const handleDeactivate = async (id: string) => {
     try {
-      const token = localStorage.getItem('hq_access_token');
-      const res = await fetch(`http://localhost:8016/v1/chain-hq/users/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await hqSession.fetch(`/v1/chain-hq/users/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(await errorMessage(res, 'Failed to deactivate user'));
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error?.message || 'Failed to deactivate user');
-      }
-
-      fetchUsers();
+      reload();
     } catch (err: any) {
       alert(err.message || 'Deactivation failed');
     }
@@ -130,6 +84,8 @@ export default function ChainUsersPage() {
         )}
       </div>
 
+      <LoadError message={loadError} />
+
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">
           <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-indigo-500" />
@@ -148,7 +104,7 @@ export default function ChainUsersPage() {
             </thead>
             <tbody className="divide-y divide-slate-800/60">
               {users.map((u) => {
-                const isSelf = u.id === currentUser?.id || u.phone === currentUser?.phone;
+                const isSelf = u.id === currentUser?.id;
                 return (
                   <tr key={u.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="px-6 py-4 font-semibold text-white flex items-center gap-2">

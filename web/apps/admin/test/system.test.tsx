@@ -128,7 +128,7 @@ describe('SystemOpsPage Component Tests', () => {
     expect(screen.getByRole('slider')).toBeInTheDocument();
   });
 
-  test('DLQ discard action requires BOTH modal confirmation and step-up token before DELETE call fires', async () => {
+  test('DLQ discard action requires modal confirmation before the DELETE call fires', async () => {
     render(<SystemOpsPage />);
 
     await waitFor(() => {
@@ -159,11 +159,6 @@ describe('SystemOpsPage Component Tests', () => {
     // Ensure DELETE call has NOT fired yet
     expect(mockDiscardDlqMessages).not.toHaveBeenCalled();
 
-    // Fill Step-Up token
-    fireEvent.change(screen.getByPlaceholderText('Enter Step-Up Token'), {
-      target: { value: 'stepup-secret-123' },
-    });
-
     // Click Confirm Discard
     fireEvent.click(screen.getByText('Confirm Discard'));
 
@@ -171,8 +166,7 @@ describe('SystemOpsPage Component Tests', () => {
       expect(mockDiscardDlqMessages).toHaveBeenCalledWith(
         'order.completed.dlq',
         [101],
-        'Unrecoverable dead-letter message',
-        'stepup-secret-123'
+        'Unrecoverable dead-letter message'
       );
     });
   });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { adminSession } from '../../lib/session';
 
 interface AuditAction {
   id: string;
@@ -15,7 +16,6 @@ interface AuditAction {
   created_at: string;
 }
 
-const AUDIT_SERVICE_URL = process.env.NEXT_PUBLIC_AUDIT_SERVICE_URL || 'http://localhost:8015';
 
 export default function AuditLogPage() {
   const [actions, setActions] = useState<AuditAction[]>([]);
@@ -42,7 +42,7 @@ export default function AuditLogPage() {
       if (actionTypeFilter) params.set('action_type', actionTypeFilter);
       if (actorIdFilter) params.set('actor_id', actorIdFilter);
 
-      const res = await fetch(`${AUDIT_SERVICE_URL}/v1/audit/actions?${params}`);
+      const res = await adminSession.fetch(`/v1/audit/actions?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setActions(data.actions || []);

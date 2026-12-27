@@ -1,16 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { adminSession } from "../lib/session";
 
 export interface StepUpHook {
   isStepUpVerified: boolean;
   stepUpToken: string | null;
-  openStepUpModal: (onSuccess: (token: string) => void) => void;
+  openStepUpModal: (onSuccess: (token: string) => void, onCancel?: () => void) => void;
   StepUpModalComponent: React.FC;
-}
-
-export function getAdminToken(): string | null {
-  return localStorage.getItem("admin_token") || localStorage.getItem("access_token");
 }
 
 export function useStepUp(): StepUpHook {
@@ -20,13 +18,18 @@ export function useStepUp(): StepUpHook {
   const [isLoading, setIsLoading] = useState(false);
   const [isStepUpVerified, setIsStepUpVerified] = useState(false);
   const [stepUpToken, setStepUpToken] = useState<string | null>(null);
-  const [pendingCallback, setPendingCallback] = useState<((token: string) => void) | null>(null);
+  const [pending, setPending] = useState<{ onSuccess: (token: string) => void; onCancel?: () => void } | null>(null);
 
-  const openStepUpModal = (onSuccess: (token: string) => void) => {
-    setPendingCallback(() => onSuccess);
+  const openStepUpModal = (onSuccess: (token: string) => void, onCancel?: () => void) => {
+    setPending({ onSuccess, onCancel });
     setError(null);
     setCode("");
     setIsOpen(true);
+  };
+
+  const cancel = () => {
+    setIsOpen(false);
+    pending?.onCancel?.();
   };
 
   const handleVerify = async (e: React.FormEvent) => {
@@ -36,7 +39,7 @@ export function useStepUp(): StepUpHook {
       return;
     }
 
-    const currentToken = getAdminToken();
+    const currentToken = adminSession.token();
     if (!currentToken) {
       setError("Your admin session has no access token. Please sign in again.");
       return;
@@ -52,17 +55,17 @@ export function useStepUp(): StepUpHook {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.access_token) {
-        setError(data?.error?.message || "Step-up verification failed");
+      if (!res.ok) {
+        setError(await errorMessage(res, "Step-up verification failed"));
         return;
       }
 
-      localStorage.setItem("admin_token", data.access_token);
+      const { access_token: freshToken } = await res.json();
+      adminSession.setToken(freshToken);
       setIsStepUpVerified(true);
-      setStepUpToken(data.access_token);
+      setStepUpToken(freshToken);
       setIsOpen(false);
-      pendingCallback?.(data.access_token);
+      pending?.onSuccess(freshToken);
     } catch (err: any) {
       setError(err?.message || "Step-up verification failed");
     } finally {
@@ -74,9 +77,7 @@ export function useStepUp(): StepUpHook {
     useEffect(() => {
       if (!isOpen) return;
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          setIsOpen(false);
-        }
+        if (e.key === "Escape") cancel();
       };
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
@@ -102,7 +103,7 @@ export function useStepUp(): StepUpHook {
           </div>
 
           <p id="stepup-modal-desc" className="text-sm text-slate-300">
-            This action requires re-verifying your administrator credentials due to DPDP statutory compliance safety policies.
+            This action requires re-verifying your administrator credentials because it cannot be undone or affects many users.
           </p>
 
           <form onSubmit={handleVerify} className="space-y-4">
@@ -134,7 +135,7 @@ export function useStepUp(): StepUpHook {
             <div className="flex justify-end space-x-3 pt-2">
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={cancel}
                 aria-label="Cancel Step-Up"
                 className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white rounded-lg transition-colors"
               >
