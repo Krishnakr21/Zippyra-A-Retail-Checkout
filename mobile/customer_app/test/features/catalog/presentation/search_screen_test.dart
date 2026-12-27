@@ -10,7 +10,6 @@ import 'package:customer_app/features/catalog/domain/usecases/search_products_us
 import 'package:customer_app/features/catalog/domain/usecases/sync_catalog_use_case.dart';
 import 'package:customer_app/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:customer_app/features/catalog/presentation/screens/search_screen.dart';
-import 'package:customer_app/features/catalog/presentation/widgets/empty_search_state.dart';
 
 class FakeSearchProductsUseCase implements SearchProductsUseCase {
   @override

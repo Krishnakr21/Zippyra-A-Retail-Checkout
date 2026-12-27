@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../domain/entities/loyalty_balance.dart';
 import '../../domain/usecases/get_loyalty_balance_use_case.dart';
 
 part 'loyalty_event.dart';

@@ -154,7 +154,7 @@ class _CustomerLookupScreenState extends State<CustomerLookupScreen> {
                             title: Text(candidate.firstName, style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text('${candidate.phoneMasked} • Order: ${candidate.activeOrderId ?? 'None'}'),
                             onTap: () {
-                              context.read<CustomerLookupBloc>().emit(SingleMatch(candidate));
+                              context.read<CustomerLookupBloc>().add(CustomerCandidateSelected(candidate));
                             },
                           );
                         },

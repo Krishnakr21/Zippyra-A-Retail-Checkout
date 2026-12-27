@@ -10,6 +10,8 @@ class RfidServiceImpl implements RfidService {
   final _statusController = StreamController<String>.broadcast();
   bool _isConnected = false;
 
+  bool get isConnected => _isConnected;
+
   @override
   Stream<String> get rfidStatusStream => _statusController.stream;
 

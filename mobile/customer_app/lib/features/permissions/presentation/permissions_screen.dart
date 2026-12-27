@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +14,6 @@ class PermissionsScreen extends StatefulWidget {
 class _PermissionsScreenState extends State<PermissionsScreen> {
   bool _locationGranted = false;
   bool _cameraGranted = false;
-  bool _isChecking = true;
 
   @override
   void initState() {
@@ -24,7 +22,6 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
   }
 
   Future<void> _checkRealSystemPermissions() async {
-    setState(() => _isChecking = true);
     bool locOk = false;
     bool camOk = false;
 
@@ -42,7 +39,6 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
       setState(() {
         _locationGranted = locOk;
         _cameraGranted = camOk;
-        _isChecking = false;
       });
     }
   }
