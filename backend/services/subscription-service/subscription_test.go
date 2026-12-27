@@ -15,6 +15,7 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -105,7 +106,7 @@ func TestSubscriptionService(t *testing.T) {
 		body, _ := json.Marshal(SubscribeRequest{PlanID: "plan-smart-saver-monthly"})
 		req := httptest.NewRequest(http.MethodPost, "/v1/subscription/subscribe", bytes.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		routes.ServeHTTP(rr, req)
@@ -127,7 +128,7 @@ func TestSubscriptionService(t *testing.T) {
 	t.Run("GET /v1/subscription/mine returns current active subscription", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/v1/subscription/mine", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
-		req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
+		req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claims))
 		rr := httptest.NewRecorder()
 
 		routes.ServeHTTP(rr, req)
@@ -197,14 +198,14 @@ func TestSubscriptionService(t *testing.T) {
 		body, _ := json.Marshal(SubscribeRequest{PlanID: "plan-smart-saver-monthly"})
 		reqSub := httptest.NewRequest(http.MethodPost, "/v1/subscription/subscribe", bytes.NewReader(body))
 		reqSub.Header.Set("Authorization", "Bearer "+token)
-		reqSub = reqSub.WithContext(context.WithValue(reqSub.Context(), "user_claims", claims))
+		reqSub = reqSub.WithContext(context.WithValue(reqSub.Context(), ctxkeys.UserClaims, claims))
 		rrSub := httptest.NewRecorder()
 		routes.ServeHTTP(rrSub, reqSub)
 
 		// Cancel
 		reqCancel := httptest.NewRequest(http.MethodPost, "/v1/subscription/cancel", nil)
 		reqCancel.Header.Set("Authorization", "Bearer "+token)
-		reqCancel = reqCancel.WithContext(context.WithValue(reqCancel.Context(), "user_claims", claims))
+		reqCancel = reqCancel.WithContext(context.WithValue(reqCancel.Context(), ctxkeys.UserClaims, claims))
 		rrCancel := httptest.NewRecorder()
 
 		routes.ServeHTTP(rrCancel, reqCancel)

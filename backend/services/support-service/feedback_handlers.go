@@ -6,13 +6,14 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
 // POST /v1/support/feedback (Any authenticated JWT)
 func (h *TicketHandler) SubmitFeedback(w http.ResponseWriter, r *http.Request) {
-	claims, _ := r.Context().Value("user_claims").(*jwt.Claims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 	userID := "anonymous"
 	userType := "CUSTOMER"
 	if claims != nil && claims.UserID != "" {

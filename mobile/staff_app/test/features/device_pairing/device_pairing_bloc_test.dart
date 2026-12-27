@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:staff_app/features/device_pairing/domain/entities/device_credentials.dart';
 import 'package:staff_app/features/device_pairing/domain/repositories/device_pairing_repository.dart';
 import 'package:staff_app/features/device_pairing/domain/usecases/pair_device_use_case.dart';

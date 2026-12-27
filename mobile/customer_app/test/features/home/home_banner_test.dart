@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:customer_app/features/home/domain/entities/home_banner.dart';
 import 'package:customer_app/features/home/domain/usecases/get_home_banners_use_case.dart';
 import 'package:customer_app/features/home/data/repositories/home_repository_impl.dart';
 import 'package:customer_app/features/home/data/datasources/home_remote_data_source.dart';

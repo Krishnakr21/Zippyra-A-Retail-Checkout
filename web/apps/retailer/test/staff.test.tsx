@@ -1,16 +1,16 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import StaffPage from '../app/dashboard/staff/page';
 
 // Mock hooks
-const mockGetStaffList = jest.fn();
-const mockCreateStaff = jest.fn();
-const mockUpdateStaff = jest.fn();
-const mockDeactivateStaff = jest.fn();
-const mockGetShiftHistory = jest.fn();
+const mockGetStaffList = vi.fn();
+const mockCreateStaff = vi.fn();
+const mockUpdateStaff = vi.fn();
+const mockDeactivateStaff = vi.fn();
+const mockGetShiftHistory = vi.fn();
 
-jest.mock('@zippyra/hooks', () => ({
+vi.mock('@zippyra/hooks', () => ({
   useStaff: () => ({
     getStaffList: mockGetStaffList,
     createStaff: mockCreateStaff,
@@ -24,7 +24,7 @@ jest.mock('@zippyra/hooks', () => ({
 
 describe('StaffPage Component Tests', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockGetStaffList.mockResolvedValue({
       staff: [
         {

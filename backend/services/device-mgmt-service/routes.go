@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/health"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/middleware"
@@ -35,8 +36,8 @@ func SetupRoutes(deviceH *DeviceHandler) http.Handler {
 				http.Error(w, `{"error":"Invalid or expired token"}`, http.StatusUnauthorized)
 				return
 			}
-			ctx := context.WithValue(r.Context(), "user_claims", claims)
-			ctx = context.WithValue(ctx, "claims", claims)
+			ctx := context.WithValue(r.Context(), ctxkeys.UserClaims, claims)
+			ctx = context.WithValue(ctx, ctxkeys.Claims, claims)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		}
 	}

@@ -140,7 +140,7 @@ export default function DPDPRequestsPage() {
             </div>
 
             <p className="text-sm text-slate-200 leading-relaxed" id="confirm-dialog-body">
-              This will permanently and irreversibly delete this user's data across all services. This cannot be undone.
+              This will permanently and irreversibly delete this user&apos;s data across all services. This cannot be undone.
             </p>
 
             <div className="flex justify-end space-x-3 pt-4">
@@ -154,6 +154,7 @@ export default function DPDPRequestsPage() {
               <button
                 type="button"
                 id="confirm-deletion-btn"
+                data-testid="confirm-deletion-btn"
                 onClick={handleConfirmAndStepUp}
                 className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-lg transition-colors"
               >
@@ -240,6 +241,7 @@ export default function DPDPRequestsPage() {
                       {req.request_type === "DELETION" && req.status !== "COMPLETED" && (
                         <button
                           id={`process-deletion-btn-${req.id}`}
+                          data-testid={`process-deletion-btn-${req.id}`}
                           onClick={() => triggerProcessDeletion(req)}
                           className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded transition-colors"
                         >

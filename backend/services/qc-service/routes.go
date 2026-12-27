@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -45,8 +46,8 @@ func systemJWTAuthMiddleware(jwtSecret string) mux.MiddlewareFunc {
 						UserType: userType,
 						Role:     role,
 					}
-					ctx := context.WithValue(r.Context(), "claims", claims)
-					ctx = context.WithValue(ctx, "user_claims", claims)
+					ctx := context.WithValue(r.Context(), ctxkeys.Claims, claims)
+					ctx = context.WithValue(ctx, ctxkeys.UserClaims, claims)
 					next.ServeHTTP(w, r.WithContext(ctx))
 					return
 				}
@@ -62,8 +63,8 @@ func systemJWTAuthMiddleware(jwtSecret string) mux.MiddlewareFunc {
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), "claims", claims)
-			ctx = context.WithValue(ctx, "user_claims", claims)
+			ctx := context.WithValue(r.Context(), ctxkeys.Claims, claims)
+			ctx = context.WithValue(ctx, ctxkeys.UserClaims, claims)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

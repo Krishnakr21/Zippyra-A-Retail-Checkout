@@ -13,12 +13,6 @@ void main() {
     final dio = Dio();
     certPinning.configureDio(dio);
 
-    final incomingErr = DioException(
-      requestOptions: RequestOptions(path: 'https://api.zippyra.com'),
-      type: DioExceptionType.connectionError,
-      message: 'CERTIFICATE_VERIFY_FAILED',
-    );
-
     // Verify distinct failure type construction
     final failure = const CertificatePinningFailure();
     expect(failure, isA<NetworkFailure>());

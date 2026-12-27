@@ -40,7 +40,7 @@ test.describe('Chain HQ Offer Authoring & Retailer Cross-App Visibility E2E Flow
     });
 
     // 1. Navigate to Chain HQ Offers page as OWNER
-    await page.goto('http://localhost:3002/dashboard/offers');
+    await page.goto('http://localhost:3012/dashboard/offers');
     await expect(page.locator('text=Chain HQ Offer Campaign Authoring')).toBeVisible();
 
     // 2. OWNER clicks "+ New Chain-Wide Offer" button
@@ -65,7 +65,7 @@ test.describe('Chain HQ Offer Authoring & Retailer Cross-App Visibility E2E Flow
       });
     });
 
-    await page.goto('http://localhost:3000/dashboard/offers');
+    await page.goto('http://localhost:3010/dashboard/offers');
 
     // 6. Verify row displays CHAIN_WIDE badge and disabled edit button
     await expect(page.locator('text=₹50.00 Flat Off')).toBeVisible();

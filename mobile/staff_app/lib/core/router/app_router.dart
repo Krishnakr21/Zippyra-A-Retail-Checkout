@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/main_shell_scaffold.dart';
 import '../widgets/role_guard.dart';
@@ -11,9 +10,7 @@ import '../../features/inventory/presentation/screens/grn_receive_screen.dart';
 import '../../features/inventory/presentation/screens/qc_review_screen.dart';
 import '../../features/pos_assist/presentation/screens/cash_payment_screen.dart';
 import '../../features/pos_assist/presentation/screens/price_check_screen.dart';
-import '../../features/devices/presentation/screens/devices_screen.dart';
 import '../../features/customer_assist/presentation/screens/customer_assist_screen.dart';
-import '../../features/profile/presentation/screens/profile_screen.dart';
 
 final GoRouter staffAppRouter = GoRouter(
   initialLocation: '/login',

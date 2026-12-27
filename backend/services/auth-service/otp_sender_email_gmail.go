@@ -68,7 +68,7 @@ func (g *GmailEmailSender) SendEmailOTP(ctx context.Context, email, code string)
 	if err != nil {
 		return fmt.Errorf("failed to create SMTP client: %w", err)
 	}
-	defer client.Quit()
+	defer func() { _ = client.Quit() }()
 
 	tlsConfig := &tls.Config{
 		ServerName: g.Host,

@@ -3,6 +3,17 @@ import { checkA11y } from '../../../e2e-a11y-helper';
 
 test.describe('Retailer Dashboard Real Authentication & PIN E2E Flow', () => {
   test('OTP Auth Flow: Send OTP -> Verify -> Dashboard redirect', async ({ page }) => {
+    await page.route('**/v1/retailer-auth/otp/send', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'SENT' }) })
+    );
+    await page.route('**/v1/retailer-auth/otp/verify', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ access_token: 'e2e-token', refresh_token: 'e2e-refresh', staff: { role: 'MANAGER', store_id: 'store-001' } }),
+      })
+    );
+
     await page.goto('http://localhost:3010/login');
     await checkA11y(page);
 
@@ -16,6 +27,7 @@ test.describe('Retailer Dashboard Real Authentication & PIN E2E Flow', () => {
     await expect(page.locator('[data-testid="otp-input"]')).toBeVisible();
     await page.fill('[data-testid="otp-input"]', '123456');
     await page.click('[data-testid="verify-otp-btn"]');
+    await expect(page).toHaveURL(/\/dashboard/);
   });
 
   test('Quick Staff PIN Auth Flow: Switch mode -> Store ID + PIN -> Login', async ({ page }) => {

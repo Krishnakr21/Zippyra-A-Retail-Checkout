@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -30,7 +31,7 @@ func TestImageProcessedWebhook_InvalidHMAC_Rejected(t *testing.T) {
 		ImageURL:              "raw/prod_001.jpg",
 		ImageProcessingStatus: "PENDING",
 	}
-	_ = repo.CreateProduct(nil, prod)
+	_ = repo.CreateProduct(context.Background(), prod)
 
 	adminHandler := NewAdminCatalogHandler(repo, nil, nil, nil, nil, "jwt-secret")
 	customerHandler := NewCatalogHandler(repo, nil, nil, nil, "jwt-secret")
@@ -54,7 +55,7 @@ func TestImageProcessedWebhook_InvalidHMAC_Rejected(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, rr.Code)
 
 	// Verify product was NOT updated
-	updatedProd, err := repo.GetProductByID(nil, "prod-001")
+	updatedProd, err := repo.GetProductByID(context.Background(), "prod-001")
 	assert.NoError(t, err)
 	assert.Equal(t, "PENDING", updatedProd.ImageProcessingStatus)
 	assert.Equal(t, "raw/prod_001.jpg", updatedProd.ImageURL)
@@ -76,7 +77,7 @@ func TestImageProcessedWebhook_ValidHMAC_SuccessProcessed(t *testing.T) {
 		ImageURL:              "raw/juice_002.png",
 		ImageProcessingStatus: "PENDING",
 	}
-	_ = repo.CreateProduct(nil, prod)
+	_ = repo.CreateProduct(context.Background(), prod)
 
 	adminHandler := NewAdminCatalogHandler(repo, nil, nil, nil, nil, "jwt-secret")
 	customerHandler := NewCatalogHandler(repo, nil, nil, nil, "jwt-secret")
@@ -110,7 +111,7 @@ func TestImageProcessedWebhook_ValidHMAC_SuccessProcessed(t *testing.T) {
 	assert.Equal(t, "PROCESSED", resp["image_processing_status"])
 
 	// Verify product updated to PROCESSED with thumbnail & full image URLs
-	updatedProd, err := repo.GetProductByID(nil, "prod-002")
+	updatedProd, err := repo.GetProductByID(context.Background(), "prod-002")
 	assert.NoError(t, err)
 	assert.Equal(t, "PROCESSED", updatedProd.ImageProcessingStatus)
 	assert.Equal(t, "https://cdn.zippyra.com/full/juice_002.webp", updatedProd.ImageURL)
@@ -133,7 +134,7 @@ func TestImageProcessedWebhook_CorruptImage_FailurePath(t *testing.T) {
 		ImageURL:              "raw/corrupt_file.xyz",
 		ImageProcessingStatus: "PENDING",
 	}
-	_ = repo.CreateProduct(nil, prod)
+	_ = repo.CreateProduct(context.Background(), prod)
 
 	adminHandler := NewAdminCatalogHandler(repo, nil, nil, nil, nil, "jwt-secret")
 	customerHandler := NewCatalogHandler(repo, nil, nil, nil, "jwt-secret")
@@ -165,7 +166,7 @@ func TestImageProcessedWebhook_CorruptImage_FailurePath(t *testing.T) {
 	assert.Equal(t, "FAILED", resp["image_processing_status"])
 
 	// Verify product status is set to FAILED and not left stuck at PENDING
-	updatedProd, err := repo.GetProductByID(nil, "prod-003")
+	updatedProd, err := repo.GetProductByID(context.Background(), "prod-003")
 	assert.NoError(t, err)
 	assert.Equal(t, "FAILED", updatedProd.ImageProcessingStatus)
 }

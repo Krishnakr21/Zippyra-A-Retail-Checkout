@@ -1,12 +1,12 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { OfferForm } from '../src/OfferForm';
 
 describe('OfferForm Component Validation', () => {
   test('Rejects percent > 90 before firing onSubmit', async () => {
-    const onSubmitMock = jest.fn();
-    const onCancelMock = jest.fn();
+    const onSubmitMock = vi.fn();
+    const onCancelMock = vi.fn();
 
     render(
       <OfferForm
@@ -22,7 +22,8 @@ describe('OfferForm Component Validation', () => {
     fireEvent.change(percentInput, { target: { value: '95' } });
 
     const submitBtn = screen.getByTestId('submit-offer-btn');
-    fireEvent.click(submitBtn);
+    // Submit directly: the browser's own max/min checks would block a click first.
+    fireEvent.submit(submitBtn.closest('form')!);
 
     // Verify error message rendered and onSubmit NOT called
     await waitFor(() => {
@@ -34,8 +35,8 @@ describe('OfferForm Component Validation', () => {
   });
 
   test('Rejects BOGO get_qty > buy_qty before firing onSubmit', async () => {
-    const onSubmitMock = jest.fn();
-    const onCancelMock = jest.fn();
+    const onSubmitMock = vi.fn();
+    const onCancelMock = vi.fn();
 
     render(
       <OfferForm
@@ -58,7 +59,8 @@ describe('OfferForm Component Validation', () => {
     fireEvent.change(getInput, { target: { value: '2' } });
 
     const submitBtn = screen.getByTestId('submit-offer-btn');
-    fireEvent.click(submitBtn);
+    // Submit directly: the browser's own max/min checks would block a click first.
+    fireEvent.submit(submitBtn.closest('form')!);
 
     await waitFor(() => {
       expect(screen.getByTestId('offer-form-error')).toBeInTheDocument();

@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/zippyra/backend/shared/audit"
 	"github.com/zippyra/backend/shared/db"
@@ -37,7 +38,7 @@ func main() {
 	}
 
 	logger.Info("admin-auth-service listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, router); err != nil {
+	if err := (&http.Server{Addr: ":" + port, Handler: router, ReadHeaderTimeout: 10 * time.Second}).ListenAndServe(); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }

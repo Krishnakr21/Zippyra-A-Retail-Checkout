@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"sync"
 	"time"
 
@@ -601,23 +602,25 @@ func (r *PostgresRepository) ListUsersAdmin(ctx context.Context, phoneFilter, em
 	where := "1=1"
 	args := []interface{}{}
 	if phoneFilter != "" {
-		where += " AND phone LIKE $" + string(rune(len(args)+1+'0'))
+		where += " AND phone LIKE $" + strconv.Itoa(len(args)+1)
 		args = append(args, "%"+phoneFilter+"%")
 	}
 	if emailFilter != "" {
-		where += " AND email ILIKE $" + string(rune(len(args)+1+'0'))
+		where += " AND email ILIKE $" + strconv.Itoa(len(args)+1)
 		args = append(args, "%"+emailFilter+"%")
 	}
 
 	var total int64
 	countQuery := "SELECT COUNT(*) FROM users WHERE " + where
+	// #nosec G701 -- only fixed SQL and numbered placeholders are concatenated; values are bound as args
 	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 
 	args = append(args, pageSize, offset)
-	query := "SELECT id, phone, email, google_sub, email_verified_at, phone_verified_at, auth_provider_last FROM users WHERE " + where + " ORDER BY id DESC LIMIT $" + string(rune(len(args)-1+'0')) + " OFFSET $" + string(rune(len(args)+'0'))
+	query := "SELECT id, phone, email, google_sub, email_verified_at, phone_verified_at, auth_provider_last FROM users WHERE " + where + " ORDER BY id DESC LIMIT $" + strconv.Itoa(len(args)-1) + " OFFSET $" + strconv.Itoa(len(args))
 
+	// #nosec G701 -- only fixed SQL and numbered placeholders are concatenated; values are bound as args
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err

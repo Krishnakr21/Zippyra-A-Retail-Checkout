@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -32,7 +33,7 @@ func TestProvisionDevice_Success_ReturnsCredentialsAndJWT(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("POST", "/v1/device-mgmt/devices", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", adminClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, adminClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleProvisionDevice(w, req)
@@ -72,7 +73,7 @@ func TestProvisionDevice_SimulatedAWSTimeoutFailure_RollbackNoOrphanDevice(t *te
 	})
 
 	req := httptest.NewRequest("POST", "/v1/device-mgmt/devices", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", adminClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, adminClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleProvisionDevice(w, req)

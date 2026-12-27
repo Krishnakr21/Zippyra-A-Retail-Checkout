@@ -51,7 +51,7 @@ export default function GrnListPage() {
       <div className="p-8 bg-white rounded-xl border border-gray-200 shadow-sm text-center">
         <h3 className="font-bold text-gray-900 text-lg">Receive Deliveries</h3>
         <p className="text-sm text-gray-500 mt-1 max-w-md mx-auto">
-          Click "+ New Ad-hoc GRN" to create an un-linked delivery receipt or process a Purchase Order delivery.
+          Click &quot;+ New Ad-hoc GRN&quot; to create an un-linked delivery receipt or process a Purchase Order delivery.
         </p>
       </div>
 

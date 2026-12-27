@@ -1,11 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import DPDPRequestsPage from '../app/dashboard/compliance/dpdp-requests/page';
 
 describe('DPDP Deletion Action Dual-Gate Enforcement', () => {
   beforeEach(() => {
-    global.fetch = jest.fn((url: string | URL | Request) => {
+    global.fetch = vi.fn((url: string | URL | Request) => {
       const urlStr = url.toString();
       if (urlStr.includes('/v1/compliance/requests')) {
         return Promise.resolve({
@@ -31,11 +31,11 @@ describe('DPDP Deletion Action Dual-Gate Enforcement', () => {
         });
       }
       return Promise.resolve({ ok: true, json: async () => ({}) });
-    }) as jest.Mock;
+    }) as vi.Mock;
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   test('Requires BOTH ConfirmDialog AND StepUp re-authentication before process-deletion API fires', async () => {
@@ -49,7 +49,7 @@ describe('DPDP Deletion Action Dual-Gate Enforcement', () => {
     const processBtn = screen.getByTestId('process-deletion-btn-req-del-001');
 
     // 1. Initial state: process-deletion API has NOT fired
-    let deletionCalls = (global.fetch as jest.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
+    let deletionCalls = (global.fetch as vi.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
     expect(deletionCalls.length).toBe(0);
 
     // 2. Click "Process Deletion" -> Gate 1: ConfirmDialog opens
@@ -59,7 +59,7 @@ describe('DPDP Deletion Action Dual-Gate Enforcement', () => {
     expect(screen.getByText(/This will permanently and irreversibly delete this user's data across all services/i)).toBeInTheDocument();
 
     // API still not fired
-    deletionCalls = (global.fetch as jest.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
+    deletionCalls = (global.fetch as vi.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
     expect(deletionCalls.length).toBe(0);
 
     // 3. Confirm Dialog -> Gate 2: StepUp modal opens
@@ -71,7 +71,7 @@ describe('DPDP Deletion Action Dual-Gate Enforcement', () => {
     });
 
     // API still not fired before password verification
-    deletionCalls = (global.fetch as jest.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
+    deletionCalls = (global.fetch as vi.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
     expect(deletionCalls.length).toBe(0);
 
     // 4. Enter Step-Up password and submit
@@ -83,7 +83,7 @@ describe('DPDP Deletion Action Dual-Gate Enforcement', () => {
 
     // 5. Now BOTH gates have passed -> process-deletion API call fires!
     await waitFor(() => {
-      const finalCalls = (global.fetch as jest.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
+      const finalCalls = (global.fetch as vi.Mock).mock.calls.filter((c) => c[0].includes('/process-deletion'));
       expect(finalCalls.length).toBe(1);
     });
   });

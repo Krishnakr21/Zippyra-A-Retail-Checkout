@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
@@ -21,7 +22,7 @@ func NewCustomerHandler(repo Repository) *CustomerHandler {
 
 func (h *CustomerHandler) GetBalanceHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, ok := r.Context().Value("user_claims").(*jwt.SessionClaims)
+	claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
 	if !ok || claims == nil {
 		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Authentication required", nil)
 		return
@@ -83,7 +84,7 @@ func (h *CustomerHandler) GetBalanceHandler(w http.ResponseWriter, r *http.Reque
 
 func (h *CustomerHandler) GetHistoryHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, ok := r.Context().Value("user_claims").(*jwt.SessionClaims)
+	claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
 	if !ok || claims == nil {
 		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Authentication required", nil)
 		return

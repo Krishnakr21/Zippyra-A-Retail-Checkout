@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -67,6 +68,7 @@ func VerifyPin(pin, encodedHash string) bool {
 		return false
 	}
 
+	// #nosec G115 -- value is bounded, so the conversion cannot overflow in practice
 	otherHash := argon2.IDKey([]byte(pin), salt, timeCost, memory, parallelism, uint32(len(hash)))
 
 	return subtle.ConstantTimeCompare(hash, otherHash) == 1
@@ -83,10 +85,10 @@ func NewPINService(repo Repository) *PINService {
 func (s *PINService) SetPin(ctx context.Context, staffID string, pin string, session *StaffSession) error {
 	// Must validate session step-up: session auth_method must be OTP & created_at <= 10m
 	if session == nil || session.AuthMethod != AuthMethodOTP {
-		return fmt.Errorf(CodeStepUpRequired)
+		return errors.New(CodeStepUpRequired)
 	}
 	if time.Since(session.CreatedAt) > 10*time.Minute {
-		return fmt.Errorf(CodeStepUpRequired)
+		return errors.New(CodeStepUpRequired)
 	}
 
 	if len(pin) < 4 || len(pin) > 6 {
@@ -104,13 +106,13 @@ func (s *PINService) SetPin(ctx context.Context, staffID string, pin string, ses
 func (s *PINService) VerifyPinLogin(ctx context.Context, phone, pin string) (*StaffMember, error) {
 	staff, err := s.repo.GetStaffByPhone(ctx, phone)
 	if err != nil || staff == nil || !staff.IsActive || staff.PinHash == nil {
-		return nil, fmt.Errorf(CodePinNotSet)
+		return nil, errors.New(CodePinNotSet)
 	}
 
 	now := time.Now()
 	// Check if currently locked
 	if staff.PinLockedUntil != nil && staff.PinLockedUntil.After(now) {
-		return nil, fmt.Errorf(CodePinLocked)
+		return nil, errors.New(CodePinLocked)
 	}
 
 	// Verify PIN
@@ -122,10 +124,10 @@ func (s *PINService) VerifyPinLogin(ctx context.Context, phone, pin string) (*St
 			lockedUntil = &lockTime
 			attempts = 0 // Reset attempts for next window after lock
 			_ = s.repo.UpdatePinLockout(ctx, staff.ID, attempts, lockedUntil)
-			return nil, fmt.Errorf(CodePinLocked)
+			return nil, errors.New(CodePinLocked)
 		}
 		_ = s.repo.UpdatePinLockout(ctx, staff.ID, attempts, nil)
-		return nil, fmt.Errorf(CodePinInvalid)
+		return nil, errors.New(CodePinInvalid)
 	}
 
 	// Success -> Reset failed attempts

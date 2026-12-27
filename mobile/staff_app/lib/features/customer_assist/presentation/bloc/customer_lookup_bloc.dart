@@ -8,6 +8,7 @@ class CustomerLookupBloc extends Bloc<CustomerLookupEvent, CustomerLookupState> 
 
   CustomerLookupBloc({required this.apiClient}) : super(CustomerLookupInitial()) {
     on<LookupRequested>(_onLookupRequested);
+    on<CustomerCandidateSelected>((event, emit) => emit(SingleMatch(event.customer)));
     on<CustomerLookupReset>((event, emit) => emit(CustomerLookupInitial()));
   }
 

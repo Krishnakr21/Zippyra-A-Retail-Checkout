@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/zippyra/backend/shared/logger"
 	"net/http"
 	"os"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/zippyra/backend/shared/audit"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -25,10 +27,10 @@ func isDigitOnly(s string, length int) bool {
 }
 
 type AdminAuthHandler struct {
-	repo           Repository
-	googleVal      GoogleTokenValidator
-	auditPub       *audit.Publisher
-	jwtSecret      string
+	repo          Repository
+	googleVal     GoogleTokenValidator
+	auditPub      *audit.Publisher
+	jwtSecret     string
 	allowedDomain string
 }
 
@@ -44,21 +46,21 @@ func NewAdminAuthHandler(repo Repository, googleVal GoogleTokenValidator, auditP
 	domain = strings.TrimPrefix(domain, "@")
 
 	return &AdminAuthHandler{
-		repo:           repo,
-		googleVal:      googleVal,
-		auditPub:       auditPub,
-		jwtSecret:      secret,
+		repo:          repo,
+		googleVal:     googleVal,
+		auditPub:      auditPub,
+		jwtSecret:     secret,
 		allowedDomain: domain,
 	}
 }
 
 func (h *AdminAuthHandler) getClaims(r *http.Request) *jwt.Claims {
-	if val := r.Context().Value("user_claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.UserClaims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
 	}
-	if val := r.Context().Value("claims"); val != nil {
+	if val := r.Context().Value(ctxkeys.Claims); val != nil {
 		if c, ok := val.(*jwt.Claims); ok {
 			return c
 		}
@@ -234,7 +236,7 @@ func (h *AdminAuthHandler) HandleTOTPConfirm(w http.ResponseWriter, r *http.Requ
 	_ = hashRefresh
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       admin.ID,
 			ActorName:     admin.Name,
 			ActionType:    "admin.totp_enabled",
@@ -243,7 +245,9 @@ func (h *AdminAuthHandler) HandleTOTPConfirm(w http.ResponseWriter, r *http.Requ
 			SourceService: "admin-auth-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"email": admin.Email, "role": admin.Role},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -327,7 +331,7 @@ func (h *AdminAuthHandler) HandleTOTPVerify(w http.ResponseWriter, r *http.Reque
 	rawRefresh, _, _ := jwt.GenerateRefreshToken()
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       admin.ID,
 			ActorName:     admin.Name,
 			ActionType:    "admin.login_succeeded",
@@ -336,7 +340,9 @@ func (h *AdminAuthHandler) HandleTOTPVerify(w http.ResponseWriter, r *http.Reque
 			SourceService: "admin-auth-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"email": admin.Email, "role": admin.Role},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -411,7 +417,7 @@ func (h *AdminAuthHandler) HandleStepUp(w http.ResponseWriter, r *http.Request) 
 	accessToken, _ := jwt.GenerateToken(freshClaims, h.jwtSecret, 1*time.Hour)
 
 	if h.auditPub != nil {
-		h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
+		if err := h.auditPub.Publish(r.Context(), audit.AdminAuditEvent{
 			ActorID:       admin.ID,
 			ActorName:     admin.Name,
 			ActionType:    "admin.step_up_used",
@@ -420,7 +426,9 @@ func (h *AdminAuthHandler) HandleStepUp(w http.ResponseWriter, r *http.Request) 
 			SourceService: "admin-auth-service",
 			RequestID:     r.Header.Get("X-Request-ID"),
 			Payload:       map[string]interface{}{"step_up_at": now.Unix()},
-		})
+		}); err != nil {
+			logger.Error("failed to publish audit event: %v", err)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")

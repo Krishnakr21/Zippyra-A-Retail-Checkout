@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import ChainUsersPage from '../app/dashboard/users/page';
 
 describe('ChainUsersPage Component Tests', () => {
@@ -21,7 +21,7 @@ describe('ChainUsersPage Component Tests', () => {
     render(<ChainUsersPage />);
 
     // Invite button should NOT be in DOM for FINANCE role
-    expect(screen.queryByTestId('invite-user-btn')).not.setInTheDocument?.() ?? expect(screen.queryByTestId('invite-user-btn')).toBeNull();
+    expect(screen.queryByTestId('invite-user-btn')).toBeNull();
   });
 
   test('OWNER role session displays invite button and disables self-deactivation', async () => {

@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import * as ReactDOM from 'react-dom';
 
 export function AxeCoreDevInit() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') {
-      // @ts-ignore
       import('@axe-core/react')
         .then((axe) => {
-          axe.default(React, 1000);
+          axe.default(React, ReactDOM, 1000);
         })
         .catch(() => {
           // Dev logging fallback

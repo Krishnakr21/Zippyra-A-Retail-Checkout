@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/jwt"
 )
 
@@ -30,7 +31,7 @@ func TestIsolation_UserCannotQueryOtherChainUsers(t *testing.T) {
 	}
 
 	req := httptest.NewRequest("GET", "/v1/chain-hq/users", nil)
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claimsA))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, claimsA))
 	w := httptest.NewRecorder()
 
 	handler.HandleListUsers(w, req)

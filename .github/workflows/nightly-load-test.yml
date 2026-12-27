@@ -11,8 +11,28 @@ on:
         default: 'staging'
 
 jobs:
+  # Without a staging URL k6 would test localhost on the runner, where nothing runs.
+  check-target:
+    name: Check Staging Target
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
+        run: |
+          if [ -n "$API_BASE_URL" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::STAGING_API_BASE_URL is not set, skipping load tests."
+          fi
+
   run-k6-load-tests:
     name: Run k6 Staging Load Tests
+    needs: check-target
+    if: needs.check-target.outputs.configured == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -41,27 +61,27 @@ jobs:
       - name: Run Cart Scan Load Test
         run: k6 run scripts/load-tests/scan-load.js
         env:
-          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL || 'http://localhost:8080' }}
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
 
       - name: Run Auth OTP Load Test
         run: k6 run scripts/load-tests/auth-load.js
         env:
-          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL || 'http://localhost:8080' }}
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
 
       - name: Run Payment Idempotency Load Test
         run: k6 run scripts/load-tests/payment-flow-load.js
         env:
-          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL || 'http://localhost:8080' }}
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
 
       - name: Run Exit Validation Race Load Test
         run: k6 run scripts/load-tests/exit-validation-load.js
         env:
-          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL || 'http://localhost:8080' }}
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
 
       - name: Run Golden Path Load Test
         run: k6 run scripts/load-tests/golden-path-load.js
         env:
-          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL || 'http://localhost:8080' }}
+          API_BASE_URL: ${{ secrets.STAGING_API_BASE_URL }}
 
       - name: Annotate Grafana (End Load Test Window)
         if: always()

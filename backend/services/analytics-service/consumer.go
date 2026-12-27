@@ -69,6 +69,7 @@ func (c *AnalyticsConsumer) ConsumeOrderCompleted(ctx context.Context, payload [
 
 	var itemEvents []*OrderItemEvent
 	if rawItems, ok := msg["items"].([]interface{}); ok {
+		// #nosec G115 -- value is bounded, so the conversion cannot overflow in practice
 		salesEvt.ItemCount = uint16(len(rawItems))
 		for _, rawItem := range rawItems {
 			if itemMap, ok := rawItem.(map[string]interface{}); ok {

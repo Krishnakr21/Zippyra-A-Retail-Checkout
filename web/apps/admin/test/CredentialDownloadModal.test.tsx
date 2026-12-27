@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { CredentialDownloadModal } from '@zippyra/ui';
 
 describe('CredentialDownloadModal Component', () => {
@@ -12,7 +12,7 @@ describe('CredentialDownloadModal Component', () => {
   };
 
   test('Done & Dismiss button is disabled until confirmation checkbox is checked', () => {
-    const onConfirmed = jest.fn();
+    const onConfirmed = vi.fn();
     render(<CredentialDownloadModal bundle={mockBundle} onConfirmed={onConfirmed} />);
 
     const closeBtn = screen.getByTestId('close-credential-modal-btn');
@@ -27,9 +27,9 @@ describe('CredentialDownloadModal Component', () => {
   });
 
   test('Download bundle triggers single file download url creation', () => {
-    const onConfirmed = jest.fn();
-    const createObjectURLMock = jest.fn().mockReturnValue('blob:http://localhost/mock-url');
-    const revokeObjectURLMock = jest.fn();
+    const onConfirmed = vi.fn();
+    const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-url');
+    const revokeObjectURLMock = vi.fn();
 
     global.URL.createObjectURL = createObjectURLMock;
     global.URL.revokeObjectURL = revokeObjectURLMock;

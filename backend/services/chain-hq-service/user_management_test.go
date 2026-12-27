@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -32,7 +33,7 @@ func TestInviteUser_NonOwner_Returns403(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("POST", "/v1/chain-hq/users", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", financeClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, financeClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleInviteUser(w, req)
@@ -60,7 +61,7 @@ func TestInviteUser_AttemptingOwnerRole_Returns400(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("POST", "/v1/chain-hq/users", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", ownerClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, ownerClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleInviteUser(w, req)
@@ -92,7 +93,7 @@ func TestDeactivateUser_SelfDeactivation_Returns400CannotDeactivateSelf(t *testi
 	}
 
 	req := httptest.NewRequest("DELETE", "/v1/chain-hq/users/"+owner.ID, nil)
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", ownerClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, ownerClaims))
 	req = mux.SetURLVars(req, map[string]string{"id": owner.ID})
 	w := httptest.NewRecorder()
 
@@ -136,7 +137,7 @@ func TestAdminProvisionOwner_SecondAttempt_Returns409ChainAlreadyHasOwner(t *tes
 	})
 
 	req := httptest.NewRequest("POST", "/v1/chain-hq/admin/owner", bytes.NewReader(body))
-	req = req.WithContext(context.WithValue(req.Context(), "user_claims", adminClaims))
+	req = req.WithContext(context.WithValue(req.Context(), ctxkeys.UserClaims, adminClaims))
 	w := httptest.NewRecorder()
 
 	handler.HandleAdminProvisionOwner(w, req)

@@ -65,8 +65,12 @@ func TestEarnPoints_SubscriptionBonusMultiplier(t *testing.T) {
 	}
 
 	// 2. Insert active subscription for user
-	db.Exec("INSERT INTO subscription_plans (id, chain_id, name, price_paise, billing_interval, benefits) VALUES ('plan-saver', 'chain-1', 'Saver', 19900, 'MONTHLY', '{\"loyalty_multiplier_bonus\": 0.5}')")
-	db.Exec("INSERT INTO member_subscriptions (id, user_id, plan_id, status) VALUES ('sub-777', 'usr-member-777', 'plan-saver', 'ACTIVE')")
+	if _, err := db.Exec("INSERT INTO subscription_plans (id, chain_id, name, price_paise, billing_interval, benefits) VALUES ('plan-saver', 'chain-1', 'Saver', 19900, 'MONTHLY', '{\"loyalty_multiplier_bonus\": 0.5}')"); err != nil {
+		t.Fatalf("test setup failed: %v", err)
+	}
+	if _, err := db.Exec("INSERT INTO member_subscriptions (id, user_id, plan_id, status) VALUES ('sub-777', 'usr-member-777', 'plan-saver', 'ACTIVE')"); err != nil {
+		t.Fatalf("test setup failed: %v", err)
+	}
 
 	// 3. With active subscription: ₹100 (10,000 paise) -> Bronze 1.0x + 0.5x = 1.5x -> 15 points!
 	earned2, _, _, _, _, _ := repo.EarnPointsTx(ctx, "ord-sub-bonus", userID, 10000)
@@ -75,7 +79,9 @@ func TestEarnPoints_SubscriptionBonusMultiplier(t *testing.T) {
 	}
 
 	// 4. Cancel subscription -> returns to base 1.0x multiplier (future billing stops, past points preserved)
-	db.Exec("UPDATE member_subscriptions SET status = 'CANCELLED' WHERE user_id = 'usr-member-777'")
+	if _, err := db.Exec("UPDATE member_subscriptions SET status = 'CANCELLED' WHERE user_id = 'usr-member-777'"); err != nil {
+		t.Fatalf("test setup failed: %v", err)
+	}
 	earned3, _, _, _, _, _ := repo.EarnPointsTx(ctx, "ord-sub-after-cancel", userID, 10000)
 	if earned3 != 10 {
 		t.Errorf("expected 10 points after subscription cancellation, got %d", earned3)

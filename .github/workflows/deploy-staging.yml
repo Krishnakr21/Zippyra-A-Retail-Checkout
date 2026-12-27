@@ -26,7 +26,14 @@ jobs:
           fetch-depth: 2
 
       - id: filter
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
         run: |
+          if [ -z "$AWS_DEPLOY_ROLE_ARN" ]; then
+            echo "::notice::AWS_DEPLOY_ROLE_ARN is not set, skipping staging deploy."
+            echo "services=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           CHANGED_SERVICES="[]"
           SERVICES=(
             auth-service admin-auth-service retailer-auth-service chain-hq-auth-service
@@ -38,10 +45,10 @@ jobs:
           )
           for svc in "${SERVICES[@]}"; do
             if git diff --name-only HEAD~1 HEAD | grep -q "backend/services/$svc/\|backend/shared/"; then
-              CHANGED_SERVICES=$(echo "$CHANGED_SERVICES" | jq --arg s "$svc" '. + [$s]')
+              CHANGED_SERVICES=$(echo "$CHANGED_SERVICES" | jq -c --arg s "$svc" '. + [$s]')
             fi
           done
-          echo "services=$CHANGED_SERVICES" >> $GITHUB_OUTPUT
+          echo "services=$CHANGED_SERVICES" >> "$GITHUB_OUTPUT"
 
   build-and-deploy:
     name: Build & Deploy ${{ matrix.service }}

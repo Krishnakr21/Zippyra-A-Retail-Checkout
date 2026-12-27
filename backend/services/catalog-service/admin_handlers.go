@@ -315,6 +315,7 @@ func (h *AdminCatalogHandler) HandleCSVImport(w http.ResponseWriter, r *http.Req
 
 	// Limit multipart body to 25MB
 	r.Body = http.MaxBytesReader(w, r.Body, 25*1024*1024)
+	// #nosec G120 -- body is already capped at 25MB by MaxBytesReader above
 	if err := r.ParseMultipartForm(25 * 1024 * 1024); err != nil {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeImportFileInvalid, "File upload size exceeds 25MB limit", nil)
 		return
@@ -348,6 +349,7 @@ func (h *AdminCatalogHandler) HandleCSVImport(w http.ResponseWriter, r *http.Req
 
 	// Trigger async CSV import worker
 	if h.importWorker != nil {
+		// #nosec G118 -- background work must outlive the request that started it
 		go h.importWorker.ProcessCSVImportJob(context.Background(), job.ID, file)
 	}
 

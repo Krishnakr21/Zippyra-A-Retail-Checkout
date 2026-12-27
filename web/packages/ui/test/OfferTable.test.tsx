@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { OfferTable, OfferTableItem } from '../src/OfferTable';
 
 describe('OfferTable Component Role Gating & Action Disabling', () => {
@@ -39,8 +39,8 @@ describe('OfferTable Component Role Gating & Action Disabling', () => {
         offers={mockOffers}
         showScope={true}
         userRole="MANAGER"
-        onEdit={jest.fn()}
-        onDelete={jest.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />
     );
 
@@ -64,8 +64,8 @@ describe('OfferTable Component Role Gating & Action Disabling', () => {
         offers={mockOffers}
         showScope={true}
         userRole="FINANCE"
-        onEdit={jest.fn()}
-        onDelete={jest.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />
     );
 
