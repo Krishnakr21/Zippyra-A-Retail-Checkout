@@ -9,25 +9,22 @@ export async function middleware(request: NextRequest) {
     return rateLimitResponse;
   }
 
+  // 2. Send visitors without a session to the login page. The cookie only says
+  // that someone signed in; the services check the token itself.
+  const session = request.cookies.get('staff_session');
   const { pathname } = request.nextUrl;
 
-  // 2. Role gating for staff management route (/dashboard/staff)
-  if (pathname.startsWith('/dashboard/staff')) {
-    const roleCookie = request.cookies.get('user_role')?.value;
-    const roleHeader = request.headers.get('X-User-Role');
-    const role = roleCookie || roleHeader;
+  if (pathname.startsWith('/dashboard') && !session) {
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
 
-    // Only MANAGER is allowed to access /dashboard/staff
-    if (role && role !== 'MANAGER' && role !== 'SUPER_ADMIN') {
-      const redirectUrl = new URL('/dashboard', request.url);
-      redirectUrl.searchParams.set('error', 'UNAUTHORIZED_ROLE');
-      return NextResponse.redirect(redirectUrl);
-    }
+  if (pathname === '/login' && session) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/api/:path*', '/dashboard/staff/:path*'],
+  matcher: ['/api/:path*', '/dashboard/:path*', '/login'],
 };

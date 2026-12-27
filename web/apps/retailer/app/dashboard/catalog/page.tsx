@@ -5,19 +5,23 @@ import { useRouter } from 'next/navigation';
 import { DataTable, Column, Badge } from '@zippyra/ui';
 import { Product } from '@zippyra/types';
 import { useCatalog } from '@zippyra/hooks';
+import { LoadError } from '../../components/LoadError';
+import { useSignedInStaff } from '../../lib/session';
 
 export default function CatalogPage() {
   const router = useRouter();
+  const { store_id: storeId } = useSignedInStaff();
   const { getProducts } = useCatalog();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    getProducts('store-001')
+    getProducts(storeId)
       .then((res) => setProducts(res.products || []))
-      .catch(() => setProducts([]))
+      .catch((err) => setError(`Could not load the catalog: ${err.message}`))
       .finally(() => setLoading(false));
-  }, []);
+  }, [storeId]);
 
   const columns: Column<Product>[] = [
     { header: 'Barcode', accessorKey: 'barcode' },
@@ -39,7 +43,7 @@ export default function CatalogPage() {
       header: 'Action',
       cell: (row) => (
         <button
-          onClick={() => router.push(`/dashboard/catalog/${row.id}`)}
+          onClick={() => router.push(`/dashboard/catalog/${row.id}?barcode=${row.barcode}`)}
           className="text-blue-600 hover:text-blue-800 text-xs font-semibold"
         >
           Edit
@@ -70,6 +74,8 @@ export default function CatalogPage() {
           </button>
         </div>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="text-center py-12 text-gray-500">Loading catalog items...</div>

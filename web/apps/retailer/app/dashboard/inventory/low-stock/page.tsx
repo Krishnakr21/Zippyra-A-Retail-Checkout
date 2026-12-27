@@ -5,22 +5,26 @@ import { useRouter } from 'next/navigation';
 import { DataTable, Column } from '@zippyra/ui';
 import { LowStockItem } from '@zippyra/types';
 import { useInventory, useCatalog } from '@zippyra/hooks';
+import { LoadError } from '../../../components/LoadError';
+import { useSignedInStaff } from '../../../lib/session';
 
 export default function LowStockPage() {
   const router = useRouter();
+  const { store_id: storeId } = useSignedInStaff();
   const { getLowStockItems } = useInventory();
   const { getProductByBarcode } = useCatalog();
   const [items, setItems] = useState<LowStockItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [names, setNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    getLowStockItems('store-001')
+    getLowStockItems(storeId)
       .then((res) => {
         setItems(res.items);
         // Lazily resolve product names per barcode
         res.items.forEach((item) => {
-          getProductByBarcode('store-001', item.barcode)
+          getProductByBarcode(storeId, item.barcode)
             .then((p) => {
               if (p && p.name) {
                 setNames((prev) => ({ ...prev, [item.barcode]: p.name }));
@@ -29,8 +33,9 @@ export default function LowStockPage() {
             .catch(() => {});
         });
       })
+      .catch((err) => setError(`Could not load the low stock items: ${err.message}`))
       .finally(() => setLoading(false));
-  }, []);
+  }, [storeId]);
 
   const columns: Column<LowStockItem>[] = [
     { header: 'Barcode', accessorKey: 'barcode' },
@@ -65,6 +70,8 @@ export default function LowStockPage() {
         <h1 className="text-2xl font-bold text-gray-900">Low Stock List</h1>
         <p className="text-sm text-gray-500 mt-1">Items currently below their configured reorder point threshold</p>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="text-center py-12 text-gray-500">Loading low-stock items...</div>

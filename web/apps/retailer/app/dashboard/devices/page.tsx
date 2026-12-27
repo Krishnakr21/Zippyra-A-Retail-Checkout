@@ -2,6 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { DeviceTable, DeviceDetailDrawer, DeviceItem } from '@zippyra/ui';
+import { errorMessage } from '@zippyra/auth';
+import { LoadError } from '../../components/LoadError';
+import { retailerSession, useSignedInStaff } from '../../lib/session';
+
+async function getJson(path: string, init?: RequestInit) {
+  const res = await retailerSession.fetch(`/v1/device-mgmt/${path}`, init);
+  if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+  return res.json();
+}
 
 export default function RetailerDevicesPage() {
   const [devices, setDevices] = useState<DeviceItem[]>([]);
@@ -10,82 +19,43 @@ export default function RetailerDevicesPage() {
   const [heartbeats, setHeartbeats] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const storeId = 'store-001'; // Default store scope for retailer session
+  const [error, setError] = useState('');
+  const { store_id: storeId } = useSignedInStaff();
 
   useEffect(() => {
-    fetchDevicesAndAlerts();
-  }, []);
-
-  async function fetchDevicesAndAlerts() {
-    try {
-      const token = localStorage.getItem('access_token');
-      const headers = { Authorization: `Bearer ${token}` };
-
-      // Fetch devices
-      const devRes = await fetch(`http://localhost:8017/v1/device-mgmt/devices?store_id=${storeId}`, { headers });
-      if (devRes.ok) {
-        const devData = await devRes.json();
-        setDevices(devData.devices || []);
-      } else {
-        throw new Error('Fallback to mock devices');
-      }
-
-      // Fetch unresolved alerts
-      const alertRes = await fetch(`http://localhost:8017/v1/device-mgmt/alerts?store_id=${storeId}&resolved=false`, { headers });
-      if (alertRes.ok) {
-        const alertData = await alertRes.json();
-        setAlerts(alertData.alerts || []);
-      }
-    } catch (e) {
-      // Mock fallback data for store-scoped view
-      setDevices([
-        { id: 'dev-101', store_id: storeId, chain_id: 'chain-1', device_type: 'GATE', gate_id: 'GATE_MAIN', label: 'Main Entrance Exit Gate', status: 'ACTIVE', last_heartbeat_at: new Date().toISOString(), firmware_version: 'v1.4.2' },
-        { id: 'dev-102', store_id: storeId, chain_id: 'chain-1', device_type: 'RFID_PAD', label: 'Counter 1 RFID Deactivator', status: 'ACTIVE', last_heartbeat_at: new Date(Date.now() - 200000).toISOString(), is_stale: true, firmware_version: 'v2.0.1' },
-        { id: 'dev-103', store_id: storeId, chain_id: 'chain-1', device_type: 'SCANNER', label: 'Handheld Inventory Scanner 3', status: 'OFFLINE', last_heartbeat_at: new Date(Date.now() - 900000).toISOString(), firmware_version: 'v1.1.0' },
-      ]);
-
-      setAlerts([
-        { id: 'alt-001', device_id: 'dev-103', store_id: storeId, alert_type: 'OFFLINE', detail: { label: 'Handheld Inventory Scanner 3' }, created_at: new Date().toISOString() },
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  }
+    let active = true;
+    Promise.all([
+      getJson(`devices?store_id=${storeId}`),
+      getJson(`alerts?store_id=${storeId}&resolved=false`),
+    ])
+      .then(([devicesAnswer, alertsAnswer]) => {
+        if (!active) return;
+        setDevices(devicesAnswer.devices || []);
+        setAlerts(alertsAnswer.alerts || []);
+      })
+      .catch((err) => active && setError(`Could not load the devices: ${err.message}`))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [storeId]);
 
   const handleRowClick = async (device: DeviceItem) => {
     setSelectedDevice(device);
+    setHeartbeats([]);
     try {
-      const token = localStorage.getItem('access_token');
-      const res = await fetch(`http://localhost:8017/v1/device-mgmt/devices/${device.id}/heartbeats`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setHeartbeats(data.heartbeats || []);
-      } else {
-        setHeartbeats([
-          { ts: new Date().toISOString(), payload: { battery_pct: 92, signal_strength: -65, firmware_version: 'v1.4.2' } },
-        ]);
-      }
-    } catch (e) {
-      setHeartbeats([
-        { ts: new Date().toISOString(), payload: { battery_pct: 92, signal_strength: -65, firmware_version: 'v1.4.2' } },
-      ]);
+      setHeartbeats((await getJson(`devices/${device.id}/heartbeats`)).heartbeats || []);
+    } catch (err: any) {
+      setError(`Could not load the device history: ${err.message}`);
     }
   };
 
   const handleResolveAlert = async (alertId: string) => {
-    // Optimistic UI update
-    setAlerts((prev) => prev.filter((a) => a.id !== alertId));
-
     try {
-      const token = localStorage.getItem('access_token');
-      await fetch(`http://localhost:8017/v1/device-mgmt/alerts/${alertId}/resolve`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch (e) {
-      // Retain optimistic removal in UI
+      await getJson(`alerts/${alertId}/resolve`, { method: 'PUT' });
+      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
+    } catch (err: any) {
+      setError(`Could not resolve the alert: ${err.message}`);
     }
   };
 
@@ -95,6 +65,8 @@ export default function RetailerDevicesPage() {
         <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Store Hardware Devices</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Live status and telemetry for gates, RFID pads, and scanners at this store location</p>
       </div>
+
+      <LoadError message={error} />
 
       {/* Unresolved Hardware Alerts Section */}
       {alerts.length > 0 && (

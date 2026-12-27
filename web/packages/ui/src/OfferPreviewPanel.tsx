@@ -16,9 +16,11 @@ export interface CompiledOfferRule {
 
 export interface OfferPreviewPanelProps {
   storeId: string;
+  /** Sends the request. Pass a signed-in fetch where the service needs one. */
+  fetcher?: (url: string) => Promise<Response>;
 }
 
-export const OfferPreviewPanel: React.FC<OfferPreviewPanelProps> = ({ storeId }) => {
+export const OfferPreviewPanel: React.FC<OfferPreviewPanelProps> = ({ storeId, fetcher = fetch }) => {
   const [rules, setRules] = useState<CompiledOfferRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export const OfferPreviewPanel: React.FC<OfferPreviewPanelProps> = ({ storeId })
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/v1/cart/admin/offers/${storeId}/preview`);
+      const res = await fetcher(`/v1/cart/admin/offers/${storeId}/preview`);
       if (res.ok) {
         const data = await res.json();
         setRules(Array.isArray(data) ? data : []);

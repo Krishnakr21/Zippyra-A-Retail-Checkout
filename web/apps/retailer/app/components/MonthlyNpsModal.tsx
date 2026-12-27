@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { retailerSession } from '../lib/session';
 
 interface MonthlyNpsModalProps {
   sourceApp: 'RETAILER_DASHBOARD' | 'CHAIN_HQ';
@@ -31,12 +32,10 @@ export default function MonthlyNpsModal({ sourceApp }: MonthlyNpsModalProps) {
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
-      const token = localStorage.getItem('token') || localStorage.getItem('jwt');
-      await fetch('/v1/support/feedback', {
+      await retailerSession.fetch('/v1/support/feedback', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           nps_score: score,

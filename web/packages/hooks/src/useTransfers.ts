@@ -1,9 +1,16 @@
 import { api } from '@zippyra/api-client';
-import { TransferOrder } from '@zippyra/types';
+import { TransferLineItem, TransferOrder } from '@zippyra/types';
 
 export function useTransfers() {
-  const createTransfer = async (transferData: Partial<TransferOrder>) => {
-    return api.post<TransferOrder>('/api/warehouse/transfer', transferData);
+  const createTransfer = async (
+    transferData: Pick<TransferOrder, 'source_store_id' | 'dest_store_id'> & { line_items: Partial<TransferLineItem>[] }
+  ) => {
+    // The service answers with line_items but reads items.
+    return api.post<TransferOrder>('/api/warehouse/transfer', { ...transferData, items: transferData.line_items });
+  };
+
+  const getTransfers = async (chainId: string) => {
+    return api.get<{ transfers: TransferOrder[] | null }>(`/api/warehouse/transfers?chain_id=${chainId}`);
   };
 
   const approveTransfer = async (id: string) => {
@@ -23,6 +30,7 @@ export function useTransfers() {
   };
 
   return {
+    getTransfers,
     createTransfer,
     approveTransfer,
     rejectTransfer,

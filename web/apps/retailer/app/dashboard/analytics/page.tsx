@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { errorMessage } from '@zippyra/auth';
 import {
   RevenueTrendChart,
   FunnelChart,
@@ -11,6 +12,43 @@ import {
   PeakHourCell,
   TopProductItem,
 } from '@zippyra/ui';
+import { retailerSession, useSignedInStaff } from '../../lib/session';
+
+/** Loads one section on its own, so a slow or failing answer does not hold back the others. */
+function useSection(
+  url: string,
+  show: (json: any) => void,
+  setLoading: (loading: boolean) => void,
+  setError: (error: string | null) => void
+) {
+  const latest = useRef({ show, setLoading, setError });
+
+  useEffect(() => {
+    latest.current = { show, setLoading, setError };
+  });
+
+  useEffect(() => {
+    const { setLoading, setError } = latest.current;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    (async () => {
+      try {
+        const res = await retailerSession.fetch(url);
+        if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+        const json = await res.json();
+        if (active) latest.current.show(json);
+      } catch (err: any) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [url]);
+}
 
 export default function RetailerAnalyticsPage() {
   // Date Range state at top (affects all sections)
@@ -38,198 +76,70 @@ export default function RetailerAnalyticsPage() {
   const [topProductsLoading, setTopProductsLoading] = useState(true);
   const [topProductsError, setTopProductsError] = useState<string | null>(null);
 
-  const storeId = typeof window !== 'undefined' ? localStorage.getItem('store_id') || 'store-001' : 'store-001';
-  const token = typeof window !== 'undefined' ? localStorage.getItem('retailer_access_token') || '' : '';
-
-  const getHeaders = () => ({
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  });
+  const { store_id: storeId } = useSignedInStaff();
 
   // Section 1: Sales Trend (refetches on date range or granularity change)
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchSales() {
-      setSalesLoading(true);
-      setSalesError(null);
-      try {
-        const url = `/api/analytics/sales?store_id=${storeId}&date_from=${dateFrom}&date_to=${dateTo}&granularity=${granularity}`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          const list = Array.isArray(json) ? json : json.data || [];
-          setSalesData(
-            list.map((item: any) => ({
-              period: item.period,
-              revenuePaise: item.revenue_paise || 0,
-              orderCount: item.order_count || 0,
-              discountPaise: item.discount_paise || 0,
-            }))
-          );
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          // Per-day daily sales data points
-          setSalesData([
-            { period: '2026-07-28', revenuePaise: 420000, orderCount: 24, discountPaise: 12000 },
-            { period: '2026-07-29', revenuePaise: 510000, orderCount: 31, discountPaise: 15000 },
-            { period: '2026-07-30', revenuePaise: 680000, orderCount: 39, discountPaise: 21000 },
-            { period: '2026-07-31', revenuePaise: 740000, orderCount: 45, discountPaise: 28000 },
-            { period: '2026-08-01', revenuePaise: 890000, orderCount: 52, discountPaise: 35000 },
-            { period: '2026-08-02', revenuePaise: 950000, orderCount: 58, discountPaise: 40000 },
-            { period: '2026-08-03', revenuePaise: 1120000, orderCount: 65, discountPaise: 48000 },
-          ]);
-          setSalesError(null);
-        }
-      } finally {
-        if (isMounted) setSalesLoading(false);
-      }
-    }
-
-    fetchSales();
-    return () => {
-      isMounted = false;
-    };
-  }, [storeId, dateFrom, dateTo, granularity]);
+  useSection(
+    `/v1/analytics/sales?store_id=${storeId}&date_from=${dateFrom}&date_to=${dateTo}&granularity=${granularity}`,
+    (json) =>
+      setSalesData(
+        (json.sales || []).map((item: any) => ({
+          period: item.period,
+          revenuePaise: item.revenue_paise || 0,
+          orderCount: item.order_count || 0,
+          discountPaise: item.discount_paise || 0,
+        }))
+      ),
+    setSalesLoading,
+    setSalesError
+  );
 
   // Section 2: Conversion Funnel (refetches on date range change)
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchFunnel() {
-      setFunnelLoading(true);
-      setFunnelError(null);
-      try {
-        const url = `/v1/analytics/funnel?store_id=${storeId}&date_from=${dateFrom}&date_to=${dateTo}`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          const list = Array.isArray(json) ? json : json.stages || [];
-          setFunnelData(
-            list.map((item: any) => ({
-              stage: item.stage,
-              sessionCount: item.session_count || 0,
-              conversionFromPreviousPercent: item.conversion_from_previous_percent || 0,
-            }))
-          );
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setFunnelData([
-            { stage: 'SESSION_STARTED', sessionCount: 240, conversionFromPreviousPercent: 100 },
-            { stage: 'CHECKOUT_INITIATED', sessionCount: 180, conversionFromPreviousPercent: 75 },
-            { stage: 'PAYMENT_CONFIRMED', sessionCount: 162, conversionFromPreviousPercent: 90 },
-            { stage: 'ORDER_COMPLETED', sessionCount: 160, conversionFromPreviousPercent: 98.7 },
-            { stage: 'EXIT_VALIDATED', sessionCount: 158, conversionFromPreviousPercent: 98.7 },
-          ]);
-          setFunnelError(null);
-        }
-      } finally {
-        if (isMounted) setFunnelLoading(false);
-      }
-    }
-
-    fetchFunnel();
-    return () => {
-      isMounted = false;
-    };
-  }, [storeId, dateFrom, dateTo]);
+  useSection(
+    `/v1/analytics/funnel?store_id=${storeId}&date_from=${dateFrom}&date_to=${dateTo}`,
+    (json) =>
+      setFunnelData(
+        (json.stages || []).map((item: any) => ({
+          stage: item.stage,
+          sessionCount: item.session_count || 0,
+          conversionFromPreviousPercent: item.conversion_from_previous_percent || 0,
+        }))
+      ),
+    setFunnelLoading,
+    setFunnelError
+  );
 
   // Section 3: Peak Hours Heatmap (refetches independently)
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchPeakHours() {
-      setPeakHoursLoading(true);
-      setPeakHoursError(null);
-      try {
-        const url = `/v1/analytics/peak-hours?store_id=${storeId}&weeks_lookback=4`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          const list = Array.isArray(json) ? json : json.grid || [];
-          setPeakHoursData(
-            list.map((item: any) => ({
-              dayOfWeek: item.day_of_week,
-              hour: item.hour,
-              avgTransactionsPerWeek: item.avg_transactions_per_week || 0,
-              recommendedStaff: item.recommended_staff || 1,
-            }))
-          );
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          const mockGrid: PeakHourCell[] = [];
-          for (let d = 0; d < 7; d++) {
-            for (let h = 0; h < 24; h++) {
-              const isPeak = (h >= 11 && h <= 14) || (h >= 17 && h <= 20);
-              const volume = isPeak ? (d === 0 || d === 6 ? 90 : 60) : (h >= 8 && h <= 22 ? 20 : 2);
-              mockGrid.push({
-                dayOfWeek: d,
-                hour: h,
-                avgTransactionsPerWeek: volume,
-                recommendedStaff: Math.max(1, Math.ceil(volume / 20)),
-              });
-            }
-          }
-          setPeakHoursData(mockGrid);
-          setPeakHoursError(null);
-        }
-      } finally {
-        if (isMounted) setPeakHoursLoading(false);
-      }
-    }
-
-    fetchPeakHours();
-    return () => {
-      isMounted = false;
-    };
-  }, [storeId]);
+  useSection(
+    `/v1/analytics/peak-hours?store_id=${storeId}&weeks_lookback=4`,
+    (json) =>
+      setPeakHoursData(
+        (json.grid || []).map((item: any) => ({
+          dayOfWeek: item.day_of_week,
+          hour: item.hour,
+          avgTransactionsPerWeek: item.avg_transactions_per_week || 0,
+          recommendedStaff: item.recommended_staff || 1,
+        }))
+      ),
+    setPeakHoursLoading,
+    setPeakHoursError
+  );
 
   // Section 4: Top Products (refetches on date range change)
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchTopProducts() {
-      setTopProductsLoading(true);
-      setTopProductsError(null);
-      try {
-        const url = `/v1/analytics/top-products?store_id=${storeId}&date_from=${dateFrom}&date_to=${dateTo}&limit=10`;
-        const res = await fetch(url, { headers: getHeaders() });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (isMounted) {
-          const list = Array.isArray(json) ? json : json.products || [];
-          setTopProductsData(
-            list.map((item: any) => ({
-              barcode: item.barcode,
-              productName: item.product_name || item.name || 'Product ' + item.barcode,
-              qty: item.qty || 0,
-              revenuePaise: item.line_total_paise || item.revenue_paise || 0,
-            }))
-          );
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          setTopProductsData([
-            { barcode: '8901030012345', productName: 'Amul Taaza Toned Milk 1L', qty: 450, revenuePaise: 3150000 },
-            { barcode: '8901058852101', productName: 'Britannia Good Day Biscuits', qty: 320, revenuePaise: 960000 },
-            { barcode: '8901491101853', productName: 'Lays Magic Masala Chips', qty: 280, revenuePaise: 560000 },
-            { barcode: '8901262010014', productName: 'Tata Salt 1kg', qty: 210, revenuePaise: 588000 },
-            { barcode: '8901030045612', productName: 'Nescafe Classic Coffee 50g', qty: 140, revenuePaise: 2520000 },
-          ]);
-          setTopProductsError(null);
-        }
-      } finally {
-        if (isMounted) setTopProductsLoading(false);
-      }
-    }
-
-    fetchTopProducts();
-    return () => {
-      isMounted = false;
-    };
-  }, [storeId, dateFrom, dateTo]);
+  useSection(
+    `/v1/analytics/top-products?store_id=${storeId}&date_from=${dateFrom}&date_to=${dateTo}&limit=10`,
+    (json) =>
+      setTopProductsData(
+        (json.products || []).map((item: any) => ({
+          barcode: item.barcode,
+          productName: item.product_name || 'Product ' + item.barcode,
+          qty: item.qty_sold || 0,
+          revenuePaise: item.total_revenue_paise || 0,
+        }))
+      ),
+    setTopProductsLoading,
+    setTopProductsError
+  );
 
   return (
     <div className="space-y-8" data-testid="retailer-analytics-page">
