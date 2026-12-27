@@ -35,11 +35,9 @@ export default function SystemOpsPage() {
   const [selectedOffsets, setSelectedOffsets] = useState<number[]>([]);
   const [replayResult, setReplayResult] = useState<{ replayed: number; failed: number[] } | null>(null);
 
-  // DLQ Discard Confirm & Step-Up State
+  // DLQ Discard Confirm State
   const [discardingTopic, setDiscardingTopic] = useState<string | null>(null);
   const [discardReason, setDiscardReason] = useState<string>('Unrecoverable dead-letter message');
-  const [stepUpTokenInput, setStepUpTokenInput] = useState<string>('');
-  const [showStepUpModal, setShowStepUpModal] = useState<boolean>(false);
 
   // Feature Flags Tab State
   const [flagsList, setFlagsList] = useState<FeatureFlag[]>([]);
@@ -52,7 +50,6 @@ export default function SystemOpsPage() {
   const [editGlobal, setEditGlobal] = useState<boolean>(false);
   const [editScopeIDsStr, setEditScopeIDsStr] = useState<string>('');
   const [editUserPct, setEditUserPct] = useState<number>(0);
-  const [flagStepUpToken, setFlagStepUpToken] = useState<string>('');
 
   // Circuit Breaker Tab State
   const [breakerStatus, setBreakerStatus] = useState<CircuitBreakerStatus | null>(null);
@@ -156,9 +153,8 @@ export default function SystemOpsPage() {
   const handleConfirmDiscard = async () => {
     if (!selectedTopic || selectedOffsets.length === 0) return;
     try {
-      await discardDlqMessages(selectedTopic, selectedOffsets, discardReason, stepUpTokenInput);
+      await discardDlqMessages(selectedTopic, selectedOffsets, discardReason);
       setDiscardingTopic(null);
-      setShowStepUpModal(false);
       fetchPeek(selectedTopic);
       fetchDLQ();
       setSelectedOffsets([]);
@@ -195,25 +191,16 @@ export default function SystemOpsPage() {
         scopeIDs = editScopeIDsStr.split(',').map((s) => s.trim()).filter(Boolean);
       }
 
-      await updateFeatureFlag(
-        editingFlag.flag_key,
-        {
-          enabled_globally: editGlobal,
-          enabled_scope_ids: scopeIDs,
-          user_percentage: editingFlag.scope_type === 'USER_PERCENTAGE' ? editUserPct : undefined,
-        },
-        flagStepUpToken
-      );
+      await updateFeatureFlag(editingFlag.flag_key, {
+        enabled_globally: editGlobal,
+        enabled_scope_ids: scopeIDs,
+        user_percentage: editingFlag.scope_type === 'USER_PERCENTAGE' ? editUserPct : undefined,
+      });
 
       setEditingFlag(null);
-      setFlagStepUpToken('');
       fetchFlags();
     } catch (err: any) {
-      if (err?.code === 'STEP_UP_REQUIRED' || err?.status === 403 || err?.message?.includes('step-up')) {
-        alert('High-risk feature flag update requires a valid X-StepUp-Token header. Please provide a step-up token.');
-      } else {
-        alert(err?.message || 'Failed to update flag');
-      }
+      alert(err?.message || 'Failed to update flag');
     }
   };
 
@@ -637,20 +624,10 @@ export default function SystemOpsPage() {
                 </div>
               )}
 
-              {/* Step-Up Token Input if High Risk */}
               {editingFlag.flag_key.startsWith('payment.') && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
-                  <span className="text-xs font-semibold text-amber-900 block">
-                    ⚠️ High-Risk Flag: Step-Up Authentication Required
-                  </span>
-                  <input
-                    type="password"
-                    placeholder="Enter Step-Up Token"
-                    value={flagStepUpToken}
-                    onChange={(e) => setFlagStepUpToken(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-amber-300 rounded text-xs font-mono focus:outline-none"
-                  />
-                </div>
+                <p className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs font-semibold text-amber-900">
+                  ⚠️ High-risk flag: you may be asked for your authenticator code when you save.
+                </p>
               )}
 
               <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200">
@@ -673,7 +650,7 @@ export default function SystemOpsPage() {
         </div>
       )}
 
-      {/* Discard DLQ Confirm & Step-Up Modal */}
+      {/* Discard DLQ Confirm Modal */}
       {discardingTopic && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-gray-200 space-y-4">
@@ -693,16 +670,7 @@ export default function SystemOpsPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Step-Up Auth Token</label>
-                <input
-                  type="password"
-                  placeholder="Enter Step-Up Token"
-                  value={stepUpTokenInput}
-                  onChange={(e) => setStepUpTokenInput(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:outline-none"
-                />
-              </div>
+              <p className="text-xs text-gray-500">You may be asked for your authenticator code.</p>
             </div>
 
             <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-200">

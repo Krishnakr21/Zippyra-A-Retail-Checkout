@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -26,13 +27,8 @@ func NewShiftHandler(shiftSvc *ShiftService, jwtSecret string) *ShiftHandler {
 func (h *ShiftHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		if role := r.Header.Get("X-User-Role"); role != "" {
-			return &jwt.Claims{
-				UserID:  r.Header.Get("X-User-ID"),
-				StoreID: r.Header.Get("X-Store-ID"),
-				ChainID: r.Header.Get("X-Chain-ID"),
-				Role:    role,
-			}, nil
+		if claims := devauth.HeaderClaims(r); claims != nil && claims.Role != "" {
+			return claims, nil
 		}
 		return nil, errors.NewAPIError(errors.CodeUnauthorized, "Authorization header required", nil)
 	}
@@ -145,7 +141,7 @@ func (h *ShiftHandler) HandleGetShiftHistory(w http.ResponseWriter, r *http.Requ
 	}
 
 	claims, err := h.extractClaims(r)
-	if err != nil || (claims.Role != RoleManager && claims.Role != RoleAdmin) {
+	if err != nil || !canManageStaff(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Manager or Admin authorization required", nil)
 		return
 	}

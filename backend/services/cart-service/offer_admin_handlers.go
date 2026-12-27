@@ -16,48 +16,23 @@ import (
 )
 
 type OfferAdminHandler struct {
-	repo     OfferRepository
-	compiler *OfferCompiler
-	rdb      redis.Cmdable
+	repo      OfferRepository
+	compiler  *OfferCompiler
+	rdb       redis.Cmdable
+	jwtSecret string
 }
 
-func NewOfferAdminHandler(repo OfferRepository, compiler *OfferCompiler, rdb redis.Cmdable) *OfferAdminHandler {
+func NewOfferAdminHandler(repo OfferRepository, compiler *OfferCompiler, rdb redis.Cmdable, jwtSecret string) *OfferAdminHandler {
 	return &OfferAdminHandler{
-		repo:     repo,
-		compiler: compiler,
-		rdb:      rdb,
+		repo:      repo,
+		compiler:  compiler,
+		rdb:       rdb,
+		jwtSecret: jwtSecret,
 	}
-}
-
-type UserClaims struct {
-	UserID  string
-	Role    string
-	ChainID string
-	StoreID string
 }
 
 func (h *OfferAdminHandler) extractClaims(r *http.Request) (*UserClaims, error) {
-	// Standard JWT claims extraction mock/helper
-	role := r.Header.Get("X-User-Role")
-	if role == "" {
-		role = "MANAGER"
-	}
-	userID := r.Header.Get("X-User-ID")
-	if userID == "" {
-		userID = "usr-admin-001"
-	}
-	chainID := r.Header.Get("X-Chain-ID")
-	if chainID == "" {
-		chainID = "chain-default-001"
-	}
-	storeID := r.Header.Get("X-Store-ID")
-
-	return &UserClaims{
-		UserID:  userID,
-		Role:    role,
-		ChainID: chainID,
-		StoreID: storeID,
-	}, nil
+	return adminClaimsFromRequest(r, h.jwtSecret)
 }
 
 // 1. POST /v1/cart/admin/offers
@@ -86,7 +61,7 @@ func (h *OfferAdminHandler) CreateOfferHandler(w http.ResponseWriter, r *http.Re
 	}
 
 	// Scope & Role Checks
-	isChainHQ := claims.Role == "OWNER" || claims.Role == "FINANCE" || claims.Role == "OPERATIONS" || claims.Role == "CHAIN_HQ"
+	isChainHQ := claims.isChainHQ()
 
 	if req.StoreID == nil || *req.StoreID == "" {
 		// Chain-wide offer creation attempt
@@ -106,7 +81,11 @@ func (h *OfferAdminHandler) CreateOfferHandler(w http.ResponseWriter, r *http.Re
 
 	chainID := req.ChainID
 	if chainID == "" {
-		chainID = claims.ChainID
+		chainID = claims.defaultChainID()
+	}
+	if !claims.inChain(chainID) {
+		writeChainMismatch(w)
+		return
 	}
 
 	// Validate rule config using shared validator
@@ -163,7 +142,11 @@ func (h *OfferAdminHandler) ListOffersHandler(w http.ResponseWriter, r *http.Req
 
 	chainID := chainIDParam
 	if chainID == "" {
-		chainID = claims.ChainID
+		chainID = claims.defaultChainID()
+	}
+	if !claims.inChain(chainID) {
+		writeChainMismatch(w)
+		return
 	}
 
 	var storeIDFilter *string
@@ -197,6 +180,12 @@ func (h *OfferAdminHandler) ListOffersHandler(w http.ResponseWriter, r *http.Req
 
 // 3. GET /v1/cart/admin/offers/{id}
 func (h *OfferAdminHandler) GetOfferHandler(w http.ResponseWriter, r *http.Request) {
+	claims, err := h.extractClaims(r)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	vars := mux.Vars(r)
 	id := vars["id"]
 
@@ -206,6 +195,10 @@ func (h *OfferAdminHandler) GetOfferHandler(w http.ResponseWriter, r *http.Reque
 		return
 	} else if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to fetch offer", nil)
+		return
+	}
+	if !claims.inChain(offer.ChainID) {
+		writeChainMismatch(w)
 		return
 	}
 
@@ -232,6 +225,13 @@ func (h *OfferAdminHandler) UpdateOfferHandler(w http.ResponseWriter, r *http.Re
 	existing, err := h.repo.GetOffer(r.Context(), id)
 	if err == ErrOfferNotFound {
 		errors.WriteError(w, http.StatusNotFound, errors.CodeNotFound, "Offer not found", nil)
+		return
+	} else if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to fetch offer", nil)
+		return
+	}
+	if !claims.inChain(existing.ChainID) {
+		writeChainMismatch(w)
 		return
 	}
 
@@ -300,6 +300,13 @@ func (h *OfferAdminHandler) DeleteOfferHandler(w http.ResponseWriter, r *http.Re
 	if err == ErrOfferNotFound {
 		errors.WriteError(w, http.StatusNotFound, errors.CodeNotFound, "Offer not found", nil)
 		return
+	} else if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to fetch offer", nil)
+		return
+	}
+	if !claims.inChain(existing.ChainID) {
+		writeChainMismatch(w)
+		return
 	}
 
 	if existing.StoreID == nil || *existing.StoreID == "" {
@@ -338,6 +345,13 @@ func (h *OfferAdminHandler) ToggleOfferHandler(w http.ResponseWriter, r *http.Re
 	if err == ErrOfferNotFound {
 		errors.WriteError(w, http.StatusNotFound, errors.CodeNotFound, "Offer not found", nil)
 		return
+	} else if err != nil {
+		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to fetch offer", nil)
+		return
+	}
+	if !claims.inChain(existing.ChainID) {
+		writeChainMismatch(w)
+		return
 	}
 
 	if existing.StoreID == nil || *existing.StoreID == "" {
@@ -370,8 +384,18 @@ func (h *OfferAdminHandler) ToggleOfferHandler(w http.ResponseWriter, r *http.Re
 
 // 7. GET /v1/cart/admin/offers/{store_id}/preview
 func (h *OfferAdminHandler) PreviewCompiledRulesHandler(w http.ResponseWriter, r *http.Request) {
+	claims, err := h.extractClaims(r)
+	if err != nil {
+		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+
 	vars := mux.Vars(r)
 	storeID := vars["store_id"]
+	if !claims.isChainHQ() && claims.StoreID != "" && claims.StoreID != storeID {
+		errors.WriteError(w, http.StatusForbidden, "STORE_SCOPE_MISMATCH", "Cannot preview another store's offers", nil)
+		return
+	}
 
 	redisKey := fmt.Sprintf("offer_rules:%s", storeID)
 	val := "[]"

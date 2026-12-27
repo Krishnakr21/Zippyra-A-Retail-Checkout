@@ -2,12 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	stderrors "errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
+	"github.com/zippyra/backend/shared/logger"
+	"github.com/zippyra/backend/shared/phoneotp"
 )
 
 type AuthHandler struct {
@@ -52,10 +55,11 @@ func (h *AuthHandler) HandleSendOTP(w http.ResponseWriter, r *http.Request) {
 			errors.WriteError(w, http.StatusForbidden, CodeStaffNotRegistered, "Staff member not registered or inactive", nil)
 			return
 		}
-		if err.Error() == "RATE_LIMIT_EXCEEDED" {
+		if stderrors.Is(err, phoneotp.ErrRateLimited) {
 			errors.WriteError(w, http.StatusTooManyRequests, errors.CodeRateLimitExceeded, "OTP send rate limit exceeded. Please try again later.", nil)
 			return
 		}
+		logger.Error("could not send login code to %s: %v", logger.MaskPhone(req.Phone), err)
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to send OTP", nil)
 		return
 	}
@@ -85,8 +89,17 @@ func (h *AuthHandler) HandleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 			errors.WriteError(w, http.StatusForbidden, CodeStaffNotRegistered, "Staff member not registered or inactive", nil)
 			return
 		}
-		if err.Error() == "TOO_MANY_ATTEMPTS" {
+		if stderrors.Is(err, phoneotp.ErrTooManyAttempts) {
 			errors.WriteError(w, http.StatusTooManyRequests, errors.CodeRateLimitExceeded, "Too many failed OTP attempts", nil)
+			return
+		}
+		if stderrors.Is(err, phoneotp.ErrExpired) {
+			errors.WriteError(w, http.StatusBadRequest, errors.CodeOTPExpired, "This code has expired. Request a new one.", nil)
+			return
+		}
+		if !stderrors.Is(err, phoneotp.ErrInvalid) {
+			logger.Error("could not check login code: %v", err)
+			errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to verify OTP", nil)
 			return
 		}
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeOTPInvalid, "Invalid OTP code", nil)
@@ -105,7 +118,7 @@ func (h *AuthHandler) HandleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Issue JWT
-	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID)
+	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID, time.Now().Unix())
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
 		return
@@ -119,6 +132,7 @@ func (h *AuthHandler) HandleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 			Name:      staff.Name,
 			Role:      staff.Role,
 			StoreID:   staff.StoreID,
+			ChainID:   staff.ChainID,
 			StoreName: "Downtown Store",
 			HasPinSet: staff.PinHash != nil,
 		},
@@ -215,7 +229,7 @@ func (h *AuthHandler) HandlePinLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID)
+	accessToken, refreshToken, err := h.issueTokens(staff, sess.ID, 0)
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
 		return
@@ -229,6 +243,7 @@ func (h *AuthHandler) HandlePinLogin(w http.ResponseWriter, r *http.Request) {
 			Name:      staff.Name,
 			Role:      staff.Role,
 			StoreID:   staff.StoreID,
+			ChainID:   staff.ChainID,
 			StoreName: "Downtown Store",
 			HasPinSet: true,
 		},
@@ -273,7 +288,7 @@ func (h *AuthHandler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, newRefreshToken, err := h.issueTokens(staff, sess.ID)
+	accessToken, newRefreshToken, err := h.issueTokens(staff, sess.ID, claims.StepUpAt)
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to issue token", nil)
 		return
@@ -334,7 +349,9 @@ func (h *AuthHandler) HandleMe(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(staff)
 }
 
-func (h *AuthHandler) issueTokens(staff *StaffMember, sessionID string) (string, string, error) {
+// issueTokens takes the time of the last login code as stepUpAt, or 0 when the
+// staff member did not use one.
+func (h *AuthHandler) issueTokens(staff *StaffMember, sessionID string, stepUpAt int64) (string, string, error) {
 	claims := &jwt.Claims{
 		UserID:    staff.ID,
 		StoreID:   staff.StoreID,
@@ -342,6 +359,7 @@ func (h *AuthHandler) issueTokens(staff *StaffMember, sessionID string) (string,
 		Role:      staff.Role,
 		UserType:  "STAFF",
 		SessionID: sessionID,
+		StepUpAt:  stepUpAt,
 	}
 
 	accessToken, err := jwt.GenerateToken(claims, h.jwtSecret, 8*time.Hour)

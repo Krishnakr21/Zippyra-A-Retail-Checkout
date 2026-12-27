@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/featureflags"
 	"github.com/zippyra/backend/shared/gst"
@@ -571,10 +572,8 @@ func (h *CartHandler) writeCartSummaryResponse(w http.ResponseWriter, r *http.Re
 func (h *CartHandler) extractAuthContext(r *http.Request) (string, string, error) {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		userID := r.Header.Get("X-User-ID")
-		storeID := r.Header.Get("X-Store-ID")
-		if userID != "" && storeID != "" {
-			return userID, storeID, nil
+		if claims := devauth.HeaderClaims(r); claims != nil && claims.UserID != "" && claims.StoreID != "" {
+			return claims.UserID, claims.StoreID, nil
 		}
 		return "", "", fmt.Errorf("missing authorization header")
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
@@ -16,22 +17,22 @@ import (
 // stateToGSTINPrefix maps Indian state names / abbreviations to GSTIN state codes.
 var stateToGSTINPrefix = map[string]string{
 	"JAMMU AND KASHMIR": "01", "JK": "01",
-	"HIMACHAL PRADESH":  "02", "HP": "02",
-	"PUNJAB":            "03", "PB": "03",
-	"CHANDIGARH":        "04", "CH": "04",
-	"UTTARAKHAND":       "05", "UK": "05",
-	"HARYANA":           "06", "HR": "06",
-	"DELHI":             "07", "DL": "07",
-	"RAJASTHAN":         "08", "RJ": "08",
-	"UTTAR PRADESH":     "09", "UP": "09",
-	"BIHAR":             "10", "BR": "10",
-	"WEST BENGAL":       "19", "WB": "19",
-	"GUJARAT":           "24", "GJ": "24",
-	"MAHARASHTRA":       "27", "MH": "27",
-	"KARNATAKA":         "29", "KA": "29",
-	"TAMIL NADU":        "33", "TN": "33",
-	"TELANGANA":         "36", "TG": "36", "TS": "36",
-	"ANDHRA PRADESH":    "37", "AP": "37",
+	"HIMACHAL PRADESH": "02", "HP": "02",
+	"PUNJAB": "03", "PB": "03",
+	"CHANDIGARH": "04", "CH": "04",
+	"UTTARAKHAND": "05", "UK": "05",
+	"HARYANA": "06", "HR": "06",
+	"DELHI": "07", "DL": "07",
+	"RAJASTHAN": "08", "RJ": "08",
+	"UTTAR PRADESH": "09", "UP": "09",
+	"BIHAR": "10", "BR": "10",
+	"WEST BENGAL": "19", "WB": "19",
+	"GUJARAT": "24", "GJ": "24",
+	"MAHARASHTRA": "27", "MH": "27",
+	"KARNATAKA": "29", "KA": "29",
+	"TAMIL NADU": "33", "TN": "33",
+	"TELANGANA": "36", "TG": "36", "TS": "36",
+	"ANDHRA PRADESH": "37", "AP": "37",
 }
 
 func validateGSTINAndState(gstin, state string) (errCode, errMsg string) {
@@ -96,12 +97,7 @@ func (h *StoreAdminHandler) getClaims(r *http.Request) *jwt.Claims {
 			return claims
 		}
 	}
-	return &jwt.Claims{
-		UserID:   r.Header.Get("X-User-ID"),
-		UserType: r.Header.Get("X-User-Type"),
-		Role:     r.Header.Get("X-User-Role"),
-		ChainID:  r.Header.Get("X-Chain-ID"),
-	}
+	return devauth.HeaderClaims(r)
 }
 
 func (h *StoreAdminHandler) requireAdmin(r *http.Request) *jwt.Claims {

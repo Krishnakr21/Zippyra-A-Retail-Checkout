@@ -73,10 +73,12 @@ func TestRefresh_PreservesOldStepUpAt(t *testing.T) {
 	handler := NewAdminAuthHandler(repo, nil, nil)
 
 	oldStepUp := time.Now().Add(-25 * time.Minute).Unix()
+	admin := &AdminUser{Email: "refresh@zippyra.com", Name: "Refresh", Role: RolePlatformAdmin, IsActive: true}
+	_ = repo.CreateAdmin(context.Background(), admin)
 	claims := &jwt.Claims{
-		AdminID:  "admin-999",
-		Email:    "refresh@zippyra.com",
-		Role:     RolePlatformAdmin,
+		AdminID:  admin.ID,
+		Email:    admin.Email,
+		Role:     admin.Role,
 		UserType: "ADMIN",
 		StepUpAt: oldStepUp,
 	}

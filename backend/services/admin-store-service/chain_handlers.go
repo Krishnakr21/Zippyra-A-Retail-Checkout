@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -35,11 +36,7 @@ func (h *ChainHandler) getClaims(r *http.Request) *jwt.Claims {
 			return claims
 		}
 	}
-	return &jwt.Claims{
-		UserID:   r.Header.Get("X-User-ID"),
-		UserType: r.Header.Get("X-User-Type"),
-		Role:     r.Header.Get("X-User-Role"),
-	}
+	return devauth.HeaderClaims(r)
 }
 
 func (h *ChainHandler) requireAdmin(r *http.Request) *jwt.Claims {
@@ -136,7 +133,7 @@ func (h *ChainHandler) HandleGetChain(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(chain)
 }
 
-// PUT /v1/admin-store/chains/{id}
+// PUT /v1/admin-store/chains/{id}  (the status has its own route, which needs step-up)
 func (h *ChainHandler) HandleUpdateChain(w http.ResponseWriter, r *http.Request) {
 	if h.requireAdmin(r) == nil {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "ADMIN JWT required", nil)
@@ -160,9 +157,6 @@ func (h *ChainHandler) HandleUpdateChain(w http.ResponseWriter, r *http.Request)
 	}
 	if req.DefaultGstInPrefix != nil {
 		chain.DefaultGstInPrefix = *req.DefaultGstInPrefix
-	}
-	if req.Status != nil {
-		chain.Status = *req.Status
 	}
 
 	if err := h.repo.UpdateChain(r.Context(), chain); err != nil {

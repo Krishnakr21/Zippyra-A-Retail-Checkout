@@ -1,39 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { LoadError } from '../../components/LoadError';
+import { useChainData } from '../../lib/useChainData';
 
 export default function StoresPage() {
-  const [stores, setStores] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: stores, loading, error } = useChainData<any[]>('/v1/chain-hq/stores', (json) => json.stores || [], []);
   const [selectedStore, setSelectedStore] = useState<any>(null);
-
-  useEffect(() => {
-    async function fetchStores() {
-      try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch('http://localhost:8016/v1/chain-hq/stores', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setStores(json.stores || []);
-        } else {
-          throw new Error('Failed to fetch stores');
-        }
-      } catch (err) {
-        // Mock fallback data for testing
-        setStores([
-          { id: 'store-001', name: 'Reliance Digital Flagship', city: 'Mumbai', state: 'Maharashtra', status: 'ACTIVE', capacity_max: 500, opening_time: '09:00', closing_time: '22:00' },
-          { id: 'store-002', name: 'Reliance Digital Express', city: 'Delhi', state: 'Delhi', status: 'ACTIVE', capacity_max: 300, opening_time: '10:00', closing_time: '21:30' },
-          { id: 'store-003', name: 'Reliance Smart Superstore', city: 'Bengaluru', state: 'Karnataka', status: 'UNDER_MAINTENANCE', capacity_max: 800, opening_time: '08:00', closing_time: '23:00' },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchStores();
-  }, []);
 
   return (
     <div className="space-y-6">
@@ -41,6 +14,8 @@ export default function StoresPage() {
         <h1 className="text-3xl font-extrabold text-white tracking-tight">Chain Stores Directory</h1>
         <p className="text-sm text-slate-400 mt-1">Read-only view of all stores registered under your chain</p>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">
@@ -63,7 +38,7 @@ export default function StoresPage() {
                 <tr key={s.id} className="hover:bg-slate-800/40 transition-colors">
                   <td className="px-6 py-4 font-semibold text-white">{s.name}</td>
                   <td className="px-6 py-4 text-slate-300">{s.city}, {s.state}</td>
-                  <td className="px-6 py-4 text-slate-400">{s.capacity_max || 500} shoppers</td>
+                  <td className="px-6 py-4 text-slate-400">{s.capacity_max ? `${s.capacity_max} shoppers` : '—'}</td>
                   <td className="px-6 py-4">
                     <span className={`px-3 py-1 rounded-full text-xs font-bold ${
                       s.status === 'ACTIVE'
@@ -116,7 +91,7 @@ export default function StoresPage() {
               </div>
               <div className="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800">
                 <span className="text-xs text-slate-500 block">Max Capacity</span>
-                <span className="text-slate-200">{selectedStore.capacity_max || 500} Max Shoppers</span>
+                <span className="text-slate-200">{selectedStore.capacity_max ? `${selectedStore.capacity_max} Max Shoppers` : 'Not set'}</span>
               </div>
             </div>
 

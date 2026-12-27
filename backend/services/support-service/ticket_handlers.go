@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/audit"
+	"github.com/zippyra/backend/shared/devauth"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/kafka"
@@ -26,7 +27,7 @@ type TicketHandler struct {
 func NewTicketHandler(repo SupportRepository, kafkaProducer *kafka.Producer, auditPublisher *audit.Publisher) *TicketHandler {
 	return &TicketHandler{
 		repo:           repo,
-		jwtSecret:      "dev-secret-key-change-in-prod",
+		jwtSecret:      jwt.SecretFromEnv(),
 		kafkaProducer:  kafkaProducer,
 		auditPublisher: auditPublisher,
 		orderVerifier: func(ctx context.Context, orderID, customerID string) (bool, error) {
@@ -53,15 +54,8 @@ func (h *TicketHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 		}
 	}
 
-	userID := r.Header.Get("X-User-ID")
-	role := r.Header.Get("X-User-Role")
-	storeID := r.Header.Get("X-Store-ID")
-	if userID != "" {
-		return &jwt.Claims{
-			UserID:  userID,
-			Role:    role,
-			StoreID: storeID,
-		}, nil
+	if claims := devauth.HeaderClaims(r); claims != nil && claims.UserID != "" {
+		return claims, nil
 	}
 	return nil, sharedErrors.NewAPIError(sharedErrors.CodeUnauthorized, "Unauthorized", nil)
 }
@@ -139,11 +133,11 @@ func (h *TicketHandler) CreateTicket(w http.ResponseWriter, r *http.Request) {
 
 		if priority == PriorityUrgent {
 			_ = h.kafkaProducer.PublishEvent(r.Context(), "support.urgent_ticket_created", ticket.ID, map[string]interface{}{
-				"ticket_id":    ticket.ID,
-				"store_id":     req.StoreID,
-				"category":     req.Category,
-				"subject":      req.Subject,
-				"description":  req.Description,
+				"ticket_id":   ticket.ID,
+				"store_id":    req.StoreID,
+				"category":    req.Category,
+				"subject":     req.Subject,
+				"description": req.Description,
 			})
 		}
 	}

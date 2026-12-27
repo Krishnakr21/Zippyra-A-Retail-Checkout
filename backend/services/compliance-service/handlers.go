@@ -12,15 +12,15 @@ import (
 )
 
 type ComplianceHandler struct {
-	repo         Repository
-	consentSvc   *DPDPConsentService
-	requestSvc   *DPDPRequestService
-	deletionProc *DPDPDeletionProcessor
+	repo          Repository
+	consentSvc    *DPDPConsentService
+	requestSvc    *DPDPRequestService
+	deletionProc  *DPDPDeletionProcessor
 	accessHandler *AccessFulfillmentHandler
-	kycSvc       *KYCService
-	reconJob     *ReconciliationJob
-	irnRetryJob  *IRNRetryJob
-	jwtSecret    string
+	kycSvc        *KYCService
+	reconJob      *ReconciliationJob
+	irnRetryJob   *IRNRetryJob
+	jwtSecret     string
 }
 
 func NewComplianceHandler(
@@ -48,6 +48,10 @@ func NewComplianceHandler(
 }
 
 func (h *ComplianceHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
+	return claimsFromRequest(r, h.jwtSecret)
+}
+
+func claimsFromRequest(r *http.Request, jwtSecret string) (*jwt.Claims, error) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
 		return nil, errors.NewAPIError(errors.CodeUnauthorized, "Missing authorization header", nil)
@@ -56,11 +60,17 @@ func (h *ComplianceHandler) extractClaims(r *http.Request) (*jwt.Claims, error) 
 	if len(parts) != 2 || parts[0] != "Bearer" {
 		return nil, errors.NewAPIError(errors.CodeUnauthorized, "Invalid token format", nil)
 	}
-	claims, err := jwt.ParseAndVerifyToken(parts[1], h.jwtSecret)
+	claims, err := jwt.ParseAndVerifyToken(parts[1], jwtSecret)
 	if err != nil {
 		return nil, errors.NewAPIError(errors.CodeUnauthorized, "Invalid or expired token", nil)
 	}
 	return claims, nil
+}
+
+// isPlatformAdmin reports whether the token came from admin-auth-service. Its
+// roles are SUPER_ADMIN, PLATFORM_ADMIN and SUPPORT, so UserType is what counts.
+func isPlatformAdmin(claims *jwt.Claims) bool {
+	return claims != nil && claims.UserType == "ADMIN" && claims.AdminID != ""
 }
 
 func (h *ComplianceHandler) extractUserType(claims *jwt.Claims) string {
@@ -296,7 +306,7 @@ func (h *ComplianceHandler) GetGrievanceOfficerHandler(w http.ResponseWriter, r 
 // 8. Review DPDP Request (Admin / Grievance Officer)
 func (h *ComplianceHandler) ReviewDPDPRequestHandler(w http.ResponseWriter, r *http.Request) {
 	claims, err := h.extractClaims(r)
-	if err != nil || claims.Role != "ADMIN" {
+	if err != nil || !isPlatformAdmin(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Admin role required", nil)
 		return
 	}
@@ -313,7 +323,7 @@ func (h *ComplianceHandler) ReviewDPDPRequestHandler(w http.ResponseWriter, r *h
 		return
 	}
 
-	updated, err := h.requestSvc.ReviewRequest(r.Context(), reqID, body.Action, claims.UserID, body.Reason)
+	updated, err := h.requestSvc.ReviewRequest(r.Context(), reqID, body.Action, claims.AdminID, body.Reason)
 	if err != nil {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, err.Error(), nil)
 		return
@@ -326,7 +336,7 @@ func (h *ComplianceHandler) ReviewDPDPRequestHandler(w http.ResponseWriter, r *h
 // 9. Process Deletion Request with Step-Up Requirement
 func (h *ComplianceHandler) ProcessDeletionHandler(w http.ResponseWriter, r *http.Request) {
 	claims, err := h.extractClaims(r)
-	if err != nil || claims.Role != "ADMIN" {
+	if err != nil || !isPlatformAdmin(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Admin role required", nil)
 		return
 	}
@@ -334,15 +344,13 @@ func (h *ComplianceHandler) ProcessDeletionHandler(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	reqID := vars["id"]
 
-	var body struct {
-		StepUpVerified bool `json:"step_up_verified"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	// Only the signed token can prove the step-up; the request body cannot.
+	steppedUp := claims.HasFreshStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute)
 
-	updated, err := h.deletionProc.ProcessDeletionRequest(r.Context(), reqID, claims.UserID, body.StepUpVerified)
+	updated, err := h.deletionProc.ProcessDeletionRequest(r.Context(), reqID, claims.AdminID, steppedUp)
 	if err != nil {
 		if strings.Contains(err.Error(), "STEP_UP_REQUIRED") {
-			errors.WriteError(w, http.StatusBadRequest, "STEP_UP_REQUIRED", err.Error(), nil)
+			errors.WriteError(w, http.StatusForbidden, "STEP_UP_REQUIRED", err.Error(), nil)
 			return
 		}
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, err.Error(), nil)

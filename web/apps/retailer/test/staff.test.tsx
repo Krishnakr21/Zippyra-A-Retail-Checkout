@@ -2,6 +2,23 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import StaffPage from '../app/dashboard/staff/page';
+import { StaffContext, type Staff } from '../app/lib/session';
+
+const manager: Staff = {
+  id: 'manager-1',
+  name: 'Meera Nair',
+  phone: '+919876500000',
+  role: 'MANAGER',
+  store_id: 'store-mumbai-01',
+  chain_id: 'chain-1',
+};
+
+const renderPage = () =>
+  render(
+    <StaffContext.Provider value={manager}>
+      <StaffPage />
+    </StaffContext.Provider>
+  );
 
 // Mock hooks
 const mockGetStaffList = vi.fn();
@@ -53,7 +70,7 @@ describe('StaffPage Component Tests', () => {
   });
 
   test('renders has_pin_set indicator correctly for both true and false states', async () => {
-    render(<StaffPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ramesh Kumar')).toBeInTheDocument();
@@ -63,6 +80,7 @@ describe('StaffPage Component Tests', () => {
     // Check PIN indicators
     expect(screen.getByText('🔑 PIN Set')).toBeInTheDocument();
     expect(screen.getByText('🔒 OTP Only')).toBeInTheDocument();
+    expect(mockGetStaffList).toHaveBeenCalledWith('store-mumbai-01', 'ALL', true);
   });
 
   test('renders specific inline error on PHONE_ALREADY_STAFF conflict', async () => {
@@ -72,7 +90,7 @@ describe('StaffPage Component Tests', () => {
       message: 'Staff phone already registered',
     });
 
-    render(<StaffPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('+ Add Staff')).toBeInTheDocument();
@@ -97,10 +115,11 @@ describe('StaffPage Component Tests', () => {
         screen.getByText('This number is already registered as staff somewhere on the platform')
       ).toBeInTheDocument();
     });
+    expect(mockCreateStaff).toHaveBeenCalledWith(expect.objectContaining({ store_id: 'store-mumbai-01' }));
   });
 
   test('deactivate action requires ConfirmDialog confirmation before DELETE call fires', async () => {
-    render(<StaffPage />);
+    renderPage();
 
     await waitFor(() => {
       expect(screen.getByText('Ramesh Kumar')).toBeInTheDocument();

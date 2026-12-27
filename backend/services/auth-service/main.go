@@ -9,6 +9,7 @@ import (
 
 	"github.com/zippyra/backend/shared/config"
 	"github.com/zippyra/backend/shared/db"
+	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
 	"github.com/zippyra/backend/shared/redis"
 )
@@ -17,6 +18,11 @@ func main() {
 	// 1. Load & validate configuration first thing (fail-fast)
 	cfg, err := config.Load("auth-service")
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "FATAL: %v\n", err)
+		os.Exit(1)
+	}
+
+	if err := jwt.CheckSecret(cfg.JWT.Secret); err != nil {
 		fmt.Fprintf(os.Stderr, "FATAL: %v\n", err)
 		os.Exit(1)
 	}

@@ -2,17 +2,44 @@
 
 import React, { useEffect, useState } from 'react';
 import { StatCard } from '@zippyra/ui';
-import { useInventory } from '@zippyra/hooks';
+import { useInventory, usePurchaseOrders } from '@zippyra/hooks';
+import { retailerSession, useSignedInStaff } from '../lib/session';
+
+type Figure = number | null;
+
+const UNKNOWN = '—';
 
 export default function DashboardPage() {
+  const { store_id: storeId } = useSignedInStaff();
   const { getLowStockItems } = useInventory();
-  const [lowStockCount, setLowStockCount] = useState<number | null>(null);
+  const { getPurchaseOrders } = usePurchaseOrders();
+  const [lowStockCount, setLowStockCount] = useState<Figure>(null);
+  const [openPurchaseOrders, setOpenPurchaseOrders] = useState<Figure>(null);
+  const [ordersToday, setOrdersToday] = useState<Figure>(null);
+  const [salesTodayPaise, setSalesTodayPaise] = useState<Figure>(null);
 
+  // A figure that cannot be loaded stays unknown.
   useEffect(() => {
-    getLowStockItems('store-001')
+    getLowStockItems(storeId)
       .then((res) => setLowStockCount(res.items.length))
-      .catch(() => setLowStockCount(0));
-  }, []);
+      .catch(() => {});
+    getPurchaseOrders(storeId, 'SUBMITTED')
+      .then((res) => setOpenPurchaseOrders(res.items.length))
+      .catch(() => {});
+
+    const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+    retailerSession
+      .fetch(`/v1/analytics/sales?store_id=${storeId}&date_from=${today}&date_to=${today}&granularity=day`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const days: { order_count: number; revenue_paise: number }[] = (await res.json()).sales || [];
+        setOrdersToday(days.reduce((sum, day) => sum + day.order_count, 0));
+        setSalesTodayPaise(days.reduce((sum, day) => sum + day.revenue_paise, 0));
+      })
+      .catch(() => {});
+    // The hooks return new functions on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeId]);
 
   return (
     <div className="space-y-8">
@@ -24,30 +51,29 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard
           title="Low Stock Alerts"
-          value={lowStockCount !== null ? lowStockCount : '...'}
+          value={lowStockCount ?? UNKNOWN}
           subtitle="Items below reorder point"
         />
         <StatCard
-          title="Pending GRN Receipts"
-          value={3}
-          subtitle="Goods received notes awaiting receipt/QC"
+          title="Open Purchase Orders"
+          value={openPurchaseOrders ?? UNKNOWN}
+          subtitle="Submitted and waiting for delivery"
         />
         <StatCard
           title="Today's Orders"
-          value={42}
+          value={ordersToday ?? UNKNOWN}
           subtitle="Orders processed today"
         />
         <StatCard
-          title="Sales Volume Trend"
-          value=""
-          isComingSoon={true}
-          subtitle="analytics-service dashboard integration"
+          title="Today's Sales"
+          value={salesTodayPaise === null ? UNKNOWN : `₹${(salesTodayPaise / 100).toLocaleString('en-IN')}`}
+          subtitle="Total of today's orders"
         />
       </div>
 
       <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
         <h2 className="text-lg font-bold text-gray-900 mb-2">Quick Navigation</h2>
-        <p className="text-sm text-gray-500 mb-6">Access key operational features for Downtown Superstore</p>
+        <p className="text-sm text-gray-500 mb-6">Access key operational features for your store</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <a
             href="/dashboard/inventory/low-stock"

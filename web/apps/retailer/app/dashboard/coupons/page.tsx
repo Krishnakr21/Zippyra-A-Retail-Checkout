@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { retailerSession, useSignedInStaff } from "../../lib/session";
 
 interface CouponItem {
   id: string;
@@ -19,8 +21,7 @@ interface CouponItem {
 }
 
 export default function RetailerCouponsPage() {
-  const storeId = "store-001";
-  const chainId = "chain-default-001";
+  const { store_id: storeId, chain_id: chainId } = useSignedInStaff();
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export default function RetailerCouponsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/v1/cart/admin/coupons?chain_id=${chainId}&store_id=${storeId}&include_inactive=true`);
+      const res = await retailerSession.fetch(`/v1/cart/admin/coupons?chain_id=${chainId}&store_id=${storeId}&include_inactive=true`);
       if (res.ok) {
         const data = await res.json();
         setCoupons(data.coupons || []);
@@ -116,19 +117,16 @@ export default function RetailerCouponsPage() {
       const url = editingCoupon ? `/v1/cart/admin/coupons/${editingCoupon.id}` : "/v1/cart/admin/coupons";
       const method = editingCoupon ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await retailerSession.fetch(url, {
         method,
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "MANAGER",
-          "X-Store-ID": storeId,
         },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || `HTTP ${res.status}`);
+        throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       }
 
       setShowFormModal(false);
@@ -140,36 +138,25 @@ export default function RetailerCouponsPage() {
 
   const handleToggle = async (coupon: CouponItem) => {
     try {
-      const res = await fetch(`/v1/cart/admin/coupons/${coupon.id}/toggle`, {
+      const res = await retailerSession.fetch(`/v1/cart/admin/coupons/${coupon.id}/toggle`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-User-Role": "MANAGER",
-          "X-Store-ID": storeId,
-        },
       });
-      if (res.ok) {
-        fetchCoupons();
-      }
-    } catch (err) {
-      console.error("Failed to toggle coupon:", err);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      fetchCoupons();
+    } catch (err: any) {
+      setError(`Failed to change the coupon: ${err.message}`);
     }
   };
 
   const handleDelete = async (coupon: CouponItem) => {
     try {
-      const res = await fetch(`/v1/cart/admin/coupons/${coupon.id}`, {
+      const res = await retailerSession.fetch(`/v1/cart/admin/coupons/${coupon.id}`, {
         method: "DELETE",
-        headers: {
-          "X-User-Role": "MANAGER",
-          "X-Store-ID": storeId,
-        },
       });
-      if (res.ok) {
-        fetchCoupons();
-      }
-    } catch (err) {
-      console.error("Failed to delete coupon:", err);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      fetchCoupons();
+    } catch (err: any) {
+      setError(`Failed to delete the coupon: ${err.message}`);
     }
   };
 

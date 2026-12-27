@@ -19,10 +19,9 @@ type AdminManagementHandler struct {
 }
 
 func NewAdminManagementHandler(repo Repository) *AdminManagementHandler {
-	domain := strings.TrimPrefix(strings.TrimSpace("zippyra.com"), "@")
 	return &AdminManagementHandler{
 		repo:          repo,
-		allowedDomain: domain,
+		allowedDomain: allowedAdminDomain(),
 	}
 }
 

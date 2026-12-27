@@ -3,36 +3,40 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { errorMessage } from '@zippyra/auth';
+import { AddPersonModal } from '../../../components/AddPersonModal';
+import { adminSession } from '../../../lib/session';
 
 interface StoreDetail {
   id: string;
   name: string;
-  code: string;
-  chain_id?: string;
-  chain_name?: string;
   address: string;
   city: string;
   state: string;
   pincode: string;
-  location?: { lat: number; lng: number };
+  chain_id: string;
   geofence_radius_meters: number;
-  operating_hours?: { open: string; close: string };
-  max_concurrent_orders: number;
+  opening_time?: string;
+  closing_time?: string;
+  capacity_max: number;
   status: string;
   razorpay_account_id?: string;
   razorpay_kyc_status?: string;
-  qr_token?: string;
+}
+
+interface QRToken {
+  gate_id: string;
+  token: string;
+  is_active: boolean;
 }
 
 interface HSNCheckResult {
-  store_id: string;
   is_ready: boolean;
-  total_products: number;
-  unmapped_hsn_codes: string[];
+  total_hsn_codes: number;
+  missing_hsn_codes: string[] | null;
 }
 
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8091';
-const CATALOG_SERVICE_URL = process.env.NEXT_PUBLIC_CATALOG_SERVICE_URL || 'http://localhost:8011';
+const GATE_ID = 'gate-001';
 
 export default function StoreDetailPage() {
   const params = useParams();
@@ -44,6 +48,7 @@ export default function StoreDetailPage() {
   const [hsnLoading, setHsnLoading] = useState(false);
   const [error, setError] = useState('');
   const [qrMessage, setQrMessage] = useState('');
+  const [qrToken, setQrToken] = useState('');
 
   // Form states for editable fields
   const [geofenceRadius, setGeofenceRadius] = useState<number>(500);
@@ -52,19 +57,34 @@ export default function StoreDetailPage() {
   const [updatingHours, setUpdatingHours] = useState(false);
   const [updatingGeofence, setUpdatingGeofence] = useState(false);
 
+  const [addingManager, setAddingManager] = useState(false);
+  const [managerNotice, setManagerNotice] = useState('');
+
+  const handleAddManager = async (person: { name: string; phone: string }) => {
+    const res = await adminSession.fetch('/v1/retailer-auth/staff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ store_id: id, chain_id: store?.chain_id, role: 'MANAGER', ...person }),
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+    setManagerNotice(`${person.name} can now sign in to the store site with ${person.phone}.`);
+    setAddingManager(false);
+  };
+
   const fetchStoreDetail = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}`);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      const data: StoreDetail = await res.json();
       setStore(data);
       setGeofenceRadius(data.geofence_radius_meters || 500);
-      if (data.operating_hours) {
-        setOpenTime(data.operating_hours.open || '08:00');
-        setCloseTime(data.operating_hours.close || '22:00');
+      setOpenTime((data.opening_time || '08:00').slice(0, 5));
+      setCloseTime((data.closing_time || '22:00').slice(0, 5));
+      const qr = await adminSession.fetch(`/v1/admin-store/stores/${id}/qr-tokens`);
+      if (qr.ok) {
+        const { tokens }: { tokens: QRToken[] | null } = await qr.json();
+        setQrToken(tokens?.find((token) => token.gate_id === GATE_ID && token.is_active)?.token || '');
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load store details');
@@ -77,7 +97,7 @@ export default function StoreDetailPage() {
   const checkHSNReadiness = useCallback(async () => {
     setHsnLoading(true);
     try {
-      const res = await fetch(`${CATALOG_SERVICE_URL}/v1/catalog/admin/hsn-check?store_id=${id}`);
+      const res = await adminSession.fetch(`/v1/catalog/admin/hsn-check?store_id=${id}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setHsnCheck(data);
@@ -96,15 +116,15 @@ export default function StoreDetailPage() {
   const handleRotateQR = async () => {
     setQrMessage('');
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}/qr-tokens/rotate`, {
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}/qr-tokens/rotate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
-        body: JSON.stringify({ gate_ids: ['gate-001'] })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gate_ids: [GATE_ID] }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      setStore(prev => prev ? { ...prev, qr_token: data.qr_token } : null);
-      setQrMessage('QR token successfully rotated!');
+      setQrToken(data.tokens?.[0]?.token || '');
+      setQrMessage('✓ QR token successfully rotated!');
     } catch (err: any) {
       setQrMessage('Failed to rotate QR token: ' + (err.message || 'Server error'));
     }
@@ -113,9 +133,9 @@ export default function StoreDetailPage() {
   const handleUpdateGeofence = async () => {
     setUpdatingGeofence(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}/geofence`, {
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}/geofence`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ radius_meters: Number(geofenceRadius) }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -130,9 +150,9 @@ export default function StoreDetailPage() {
   const handleUpdateHours = async () => {
     setUpdatingHours(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores/${id}/hours`, {
+      const res = await adminSession.fetch(`/v1/admin-store/stores/${id}/hours`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ opening_time: openTime, closing_time: closeTime, timezone: 'Asia/Kolkata' }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -149,7 +169,7 @@ export default function StoreDetailPage() {
   }
 
   if (!store) {
-    return <div>Store not found</div>;
+    return <div role="alert">{error || 'Store not found'}</div>;
   }
 
   return (
@@ -161,7 +181,7 @@ export default function StoreDetailPage() {
             <h1>{store.name}</h1>
             <span className="badge badge-active">{store.status}</span>
           </div>
-          <p style={{ marginTop: '0.25rem' }}>Code: <code style={{ color: '#a5b4fc' }}>{store.code}</code> | ID: {store.id}</p>
+          <p style={{ marginTop: '0.25rem' }}>ID: {store.id}</p>
         </div>
         <button className="btn btn-danger" onClick={handleRotateQR}>
           🔄 Rotate QR Token
@@ -170,13 +190,7 @@ export default function StoreDetailPage() {
 
       {qrMessage && (
         <div className="dev-banner" style={{ background: 'rgba(34,197,94,0.15)', borderColor: 'rgba(34,197,94,0.3)', color: '#86efac', marginBottom: '1.5rem' }}>
-          ✓ {qrMessage}
-        </div>
-      )}
-
-      {error && (
-        <div className="dev-banner" style={{ marginBottom: '1.5rem' }}>
-          ⚠ store-service unavailable — showing offline mock details
+          {qrMessage}
         </div>
       )}
 
@@ -242,7 +256,7 @@ export default function StoreDetailPage() {
                     {hsnCheck.is_ready ? 'HSN Compliant & Ready' : 'Unmapped HSN Codes Found'}
                   </span>
                   <span style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>
-                    Total Products: {hsnCheck.total_products}
+                    HSN codes in use: {hsnCheck.total_hsn_codes}
                   </span>
                 </div>
 
@@ -252,7 +266,7 @@ export default function StoreDetailPage() {
                       The following HSN codes lack valid GST rate mappings:
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      {hsnCheck.unmapped_hsn_codes.map(code => (
+                      {(hsnCheck.missing_hsn_codes || []).map(code => (
                         <span key={code} style={{ background: 'rgba(239,68,68,0.2)', color: '#fca5a5', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontSize: '0.75rem', fontFamily: 'monospace' }}>
                           {code}
                         </span>
@@ -262,7 +276,7 @@ export default function StoreDetailPage() {
                 )}
               </div>
             ) : (
-              <div style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>Loading HSN verification status...</div>
+              <div style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>{hsnLoading ? 'Loading HSN verification status...' : 'The HSN check is not available right now.'}</div>
             )}
           </div>
         </div>
@@ -274,7 +288,7 @@ export default function StoreDetailPage() {
               QR Token & Terminal
             </h3>
             <div style={{ background: 'var(--color-surface)', padding: '0.875rem', borderRadius: '0.5rem', border: '1px solid var(--color-border)', wordBreak: 'break-all', fontFamily: 'monospace', fontSize: '0.75rem', color: '#a5b4fc', marginBottom: '0.75rem' }}>
-              {store.qr_token || 'qr_tok_live_8f912a77b82c'}
+              {qrToken || 'No QR token yet. Use Rotate QR Token to create one.'}
             </div>
             <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
               Scan at store terminal to pair staff devices. Rotating invalidates active QR posters.
@@ -283,39 +297,39 @@ export default function StoreDetailPage() {
 
           <div className="card">
             <h3 style={{ fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
+              Store Manager
+            </h3>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
+              {managerNotice || 'A manager signs in to the store site and adds the other staff there.'}
+            </p>
+            <button className="btn btn-secondary btn-sm" onClick={() => setAddingManager(true)}>Add store manager</button>
+          </div>
+
+          <div className="card">
+            <h3 style={{ fontSize: '0.875rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
               Payment Integration
             </h3>
             <div style={{ fontSize: '0.875rem', marginBottom: '0.5rem' }}>
               <span style={{ color: 'var(--color-text-muted)' }}>Razorpay Account ID:</span><br />
-              <code style={{ fontSize: '0.8125rem', color: '#a5b4fc' }}>{store.razorpay_account_id || 'acc_mock_8812739'}</code>
+              <code style={{ fontSize: '0.8125rem', color: '#a5b4fc' }}>{store.razorpay_account_id || 'Not set up'}</code>
             </div>
             <div style={{ fontSize: '0.875rem' }}>
               <span style={{ color: 'var(--color-text-muted)' }}>KYC Status:</span><br />
-              <span className="badge badge-active" style={{ marginTop: '0.25rem' }}>{store.razorpay_kyc_status || 'VERIFIED'}</span>
+              <span className={`badge ${store.razorpay_kyc_status === 'VERIFIED' ? 'badge-active' : 'badge-pending'}`} style={{ marginTop: '0.25rem' }}>{store.razorpay_kyc_status || 'NOT STARTED'}</span>
             </div>
           </div>
         </div>
       </div>
+
+      {addingManager && (
+        <AddPersonModal
+          title={`Add manager for ${store.name}`}
+          hint="The manager signs in with a code sent to this number."
+          submitLabel="Add manager"
+          onSubmit={handleAddManager}
+          onClose={() => setAddingManager(false)}
+        />
+      )}
     </div>
   );
 }
-
-const MOCK_STORES: StoreDetail[] = [
-  {
-    id: 's-001',
-    name: 'Reliance Fresh — Koramangala',
-    code: 'RF-BLR-001',
-    address: '4th Block, Koramangala',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    pincode: '560034',
-    geofence_radius_meters: 500,
-    operating_hours: { open: '08:00', close: '22:00' },
-    max_concurrent_orders: 10,
-    status: 'ACTIVE',
-    chain_name: 'Reliance Retail',
-    razorpay_account_id: 'acc_rel_001928',
-    razorpay_kyc_status: 'VERIFIED',
-    qr_token: 'qr_tok_rel_koramangala_v1',
-  },
-];

@@ -1,39 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { LoadError } from '../../components/LoadError';
+import { useChainData } from '../../lib/useChainData';
 
 export default function ChainOrdersPage() {
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: orders, loading, error } = useChainData<any[]>('/v1/chain-hq/orders', (json) => json.orders || [], []);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
-
-  useEffect(() => {
-    async function fetchOrders() {
-      try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch('http://localhost:8016/v1/chain-hq/orders', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setOrders(json.orders || []);
-        } else {
-          throw new Error('Failed to fetch orders');
-        }
-      } catch (err) {
-        // Mock fallback data for testing
-        setOrders([
-          { id: 'ord-8801', store_id: 'store-001', store_name: 'Reliance Digital Flagship', total_paise: 4599900, status: 'COMPLETED', created_at: new Date().toISOString() },
-          { id: 'ord-8802', store_id: 'store-002', store_name: 'Reliance Digital Express', total_paise: 129900, status: 'COMPLETED', created_at: new Date().toISOString() },
-          { id: 'ord-8803', store_id: 'store-001', store_name: 'Reliance Digital Flagship', total_paise: 899000, status: 'RETURNED', created_at: new Date().toISOString() },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchOrders();
-  }, []);
 
   return (
     <div className="space-y-6">
@@ -50,11 +23,11 @@ export default function ChainOrdersPage() {
           />
           <select className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 focus:outline-none">
             <option value="">All Stores</option>
-            <option value="store-001">Reliance Digital Flagship</option>
-            <option value="store-002">Reliance Digital Express</option>
           </select>
         </div>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">

@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { errorMessage } from '@zippyra/auth';
+import { AddPersonModal } from '../../components/AddPersonModal';
+import { adminSession } from '../../lib/session';
 
 interface Chain {
   id: string;
@@ -12,7 +15,6 @@ interface Chain {
   created_at: string;
 }
 
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8091';
 
 export default function ChainsPage() {
   const [chains, setChains] = useState<Chain[]>([]);
@@ -25,13 +27,13 @@ export default function ChainsPage() {
   const [legalEntityName, setLegalEntityName] = useState('');
   const [gstinPrefix, setGstinPrefix] = useState('');
   const [creating, setCreating] = useState(false);
+  const [ownerChain, setOwnerChain] = useState<Chain | null>(null);
+  const [notice, setNotice] = useState('');
 
   const fetchChains = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/chains`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' }
-      });
+      const res = await adminSession.fetch('/v1/admin-store/chains');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setChains(data.chains || []);
@@ -52,9 +54,9 @@ export default function ChainsPage() {
     if (!name) return;
     setCreating(true);
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/chains`, {
+      const res = await adminSession.fetch('/v1/admin-store/chains', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
           legal_entity_name: legalEntityName,
@@ -74,15 +76,26 @@ export default function ChainsPage() {
     }
   };
 
+  const handleAddOwner = async (person: { name: string; phone: string }) => {
+    const res = await adminSession.fetch('/v1/chain-hq/admin/owner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chain_id: ownerChain?.id, ...person }),
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+    setNotice(`${person.name} can now sign in to Chain HQ with ${person.phone}.`);
+    setOwnerChain(null);
+  };
+
   const handleToggleStatus = async (chain: Chain) => {
     const nextStatus = chain.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
     try {
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/chains/${chain.id}`, {
+      const res = await adminSession.fetch(`/v1/admin-store/chains/${chain.id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       fetchChains();
     } catch (err: any) {
       alert(err.message || 'Failed to update chain status');
@@ -103,9 +116,11 @@ export default function ChainsPage() {
 
       {error && (
         <div className="dev-banner" style={{ marginBottom: '1rem' }}>
-          ⚠ store-service unavailable — showing offline mock chains
+          ⚠ Could not load chains: {error}
         </div>
       )}
+
+      {notice && <p role="status" style={{ color: '#86efac', marginBottom: '1rem' }}>{notice}</p>}
 
       {/* Table */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -136,7 +151,10 @@ export default function ChainsPage() {
                     {chain.status}
                   </span>
                 </td>
-                <td>
+                <td style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button className="btn btn-sm btn-secondary" onClick={() => setOwnerChain(chain)}>
+                    Add HQ owner
+                  </button>
                   <button
                     className={`btn btn-sm ${chain.status === 'ACTIVE' ? 'btn-danger' : 'btn-secondary'}`}
                     onClick={() => handleToggleStatus(chain)}
@@ -149,6 +167,16 @@ export default function ChainsPage() {
           </tbody>
         </table>
       </div>
+
+      {ownerChain && (
+        <AddPersonModal
+          title={`Add HQ owner for ${ownerChain.name}`}
+          hint="The owner signs in to Chain HQ with a code sent to this number, and can invite others there."
+          submitLabel="Add owner"
+          onSubmit={handleAddOwner}
+          onClose={() => setOwnerChain(null)}
+        />
+      )}
 
       {/* Create Modal */}
       {showModal && (
@@ -186,9 +214,3 @@ export default function ChainsPage() {
     </div>
   );
 }
-
-const MOCK_CHAINS: Chain[] = [
-  { id: 'chain-001', name: 'Reliance Retail', legal_entity_name: 'Reliance Retail Limited', default_gstin_prefix: '29', status: 'ACTIVE', store_count: 8, created_at: '2025-01-10T00:00:00Z' },
-  { id: 'chain-002', name: 'DMart', legal_entity_name: 'Avenue Supermarts Ltd.', default_gstin_prefix: '27', status: 'ACTIVE', store_count: 5, created_at: '2025-02-15T00:00:00Z' },
-  { id: 'chain-003', name: 'Spencer\'s Retail', legal_entity_name: 'Spencer\'s Retail Limited', default_gstin_prefix: '19', status: 'SUSPENDED', store_count: 1, created_at: '2025-03-01T00:00:00Z' },
-];

@@ -33,7 +33,7 @@ func TestCircuitBreakerStatus_ExposesStateWhenForcedOpen(t *testing.T) {
 	RegisterRoutes(router, handler, NewOutboxRelay(nil, nil, 1*time.Second))
 
 	// Generate ADMIN JWT token
-	token, _ := jwt.GenerateToken(&jwt.Claims{UserID: "admin-1", Role: "ADMIN"}, "zippyra-dev-jwt-secret-key-32bytes", 30*time.Minute)
+	token, _ := jwt.GenerateToken(&jwt.Claims{AdminID: "admin-1", UserType: "ADMIN", Role: "PLATFORM_ADMIN"}, "zippyra-dev-jwt-secret-key-32bytes", 30*time.Minute)
 
 	req, _ := http.NewRequest("GET", "/v1/payment/internal/circuit-breaker-status", nil)
 	req.Header.Set("Authorization", "Bearer "+token)

@@ -3,8 +3,16 @@
 import React, { useState, useEffect } from 'react';
 import { useStaff, useShiftHistory, StaffMember, ShiftRecord } from '@zippyra/hooks';
 import { Badge, ConfirmDialog } from '@zippyra/ui';
+import { LoadError } from '../../components/LoadError';
+import { useSignedInStaff } from '../../lib/session';
 
 const PHONE_REGEX = /^\+91[6-9]\d{9}$/;
+
+function shiftDuration({ started_at, ended_at }: ShiftRecord): string {
+  if (!ended_at) return 'In Progress';
+  const minutes = Math.round((Date.parse(ended_at) - Date.parse(started_at)) / 60_000);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
 
 export default function StaffPage() {
   const { getStaffList, createStaff, updateStaff, deactivateStaff } = useStaff();
@@ -40,7 +48,7 @@ export default function StaffPage() {
   const [editRole, setEditRole] = useState<'CASHIER' | 'STOCK_ASSOCIATE' | 'SECURITY' | 'MANAGER'>('CASHIER');
   const [editSubmitting, setEditSubmitting] = useState<boolean>(false);
 
-  const storeId = 'store-mumbai-01'; // Default logged-in store context
+  const { store_id: storeId } = useSignedInStaff();
 
   const fetchStaff = async () => {
     setLoading(true);
@@ -57,6 +65,7 @@ export default function StaffPage() {
 
   const fetchShifts = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await getShiftHistory(storeId, dateFrom, dateTo);
       setShiftList(res.shifts || []);
@@ -89,6 +98,7 @@ export default function StaffPage() {
     setAddSubmitting(true);
     try {
       await createStaff({
+        store_id: storeId,
         name: addName.trim(),
         phone: trimmedPhone,
         role: addRole,
@@ -174,6 +184,8 @@ export default function StaffPage() {
           </button>
         )}
       </div>
+
+      <LoadError message={error || ''} />
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
@@ -344,7 +356,6 @@ export default function StaffPage() {
                 <thead className="bg-gray-50 text-gray-500 font-semibold border-b border-gray-200 text-xs uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-3">Staff Name</th>
-                    <th className="px-6 py-3">Role</th>
                     <th className="px-6 py-3">Started At</th>
                     <th className="px-6 py-3">Ended At</th>
                     <th className="px-6 py-3">Duration</th>
@@ -354,15 +365,12 @@ export default function StaffPage() {
                   {shiftList.map((shift) => (
                     <tr key={shift.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4 font-medium text-gray-900">{shift.staff_name}</td>
-                      <td className="px-6 py-4">
-                        <Badge status={shift.role} />
-                      </td>
                       <td className="px-6 py-4">{new Date(shift.started_at).toLocaleString()}</td>
                       <td className="px-6 py-4">
                         {shift.ended_at ? new Date(shift.ended_at).toLocaleString() : <span className="text-green-600 font-medium">Active Shift</span>}
                       </td>
                       <td className="px-6 py-4 font-mono text-xs">
-                        {shift.duration_minutes ? `${Math.floor(shift.duration_minutes / 60)}h ${shift.duration_minutes % 60}m` : 'In Progress'}
+                        {shiftDuration(shift)}
                       </td>
                     </tr>
                   ))}

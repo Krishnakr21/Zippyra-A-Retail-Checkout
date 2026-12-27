@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/validator"
@@ -27,14 +29,8 @@ func NewStaffHandler(repo Repository, jwtSecret string) *StaffHandler {
 func (h *StaffHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		// Fallback headers for integration test mocking
-		if role := r.Header.Get("X-User-Role"); role != "" {
-			return &jwt.Claims{
-				UserID:  r.Header.Get("X-User-ID"),
-				StoreID: r.Header.Get("X-Store-ID"),
-				ChainID: r.Header.Get("X-Chain-ID"),
-				Role:    role,
-			}, nil
+		if claims := devauth.HeaderClaims(r); claims != nil && claims.Role != "" {
+			return claims, nil
 		}
 		return nil, errors.NewAPIError(errors.CodeUnauthorized, "Authorization header required", nil)
 	}
@@ -55,6 +51,12 @@ func (h *StaffHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 	return claims, nil
 }
 
+// canManageStaff allows store managers (limited to their own store below) and
+// platform administrators, who register the first manager of a store.
+func canManageStaff(claims *jwt.Claims) bool {
+	return claims.Role == RoleManager || claims.Role == RoleAdmin || claims.IsPlatformAdmin()
+}
+
 func (h *StaffHandler) HandleCreateStaff(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		errors.WriteError(w, http.StatusMethodNotAllowed, errors.CodeInvalidRequest, "Method not allowed", nil)
@@ -62,7 +64,7 @@ func (h *StaffHandler) HandleCreateStaff(w http.ResponseWriter, r *http.Request)
 	}
 
 	claims, err := h.extractClaims(r)
-	if err != nil || (claims.Role != RoleManager && claims.Role != RoleAdmin) {
+	if err != nil || !canManageStaff(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Manager or Admin authorization required", nil)
 		return
 	}
@@ -92,13 +94,23 @@ func (h *StaffHandler) HandleCreateStaff(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	chainID, createdBy := claims.ChainID, claims.UserID
+	if claims.IsPlatformAdmin() {
+		// Administrators belong to no chain, so they have to name it.
+		if req.ChainID == "" || req.StoreID == "" {
+			errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, "store_id and chain_id are required", nil)
+			return
+		}
+		chainID, createdBy = req.ChainID, claims.AdminID
+	}
+
 	staff := &StaffMember{
 		StoreID:   req.StoreID,
-		ChainID:   claims.ChainID,
+		ChainID:   chainID,
 		Phone:     req.Phone,
 		Name:      req.Name,
 		Role:      req.Role,
-		CreatedBy: &claims.UserID,
+		CreatedBy: &createdBy,
 	}
 	if staff.ChainID == "" {
 		staff.ChainID = "chain-hq-001"
@@ -172,7 +184,7 @@ func (h *StaffHandler) HandleUpdateStaff(w http.ResponseWriter, r *http.Request)
 	}
 
 	claims, err := h.extractClaims(r)
-	if err != nil || (claims.Role != RoleManager && claims.Role != RoleAdmin) {
+	if err != nil || !canManageStaff(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Manager or Admin authorization required", nil)
 		return
 	}
@@ -244,6 +256,23 @@ func (h *StaffHandler) HandleRequestManagerReset(w http.ResponseWriter, r *http.
 	})
 }
 
+// requireFreshLogin lets a request through only when its token was issued for a
+// login code or a 2FA check in the last few minutes.
+func (h *StaffHandler) requireFreshLogin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, err := h.extractClaims(r)
+		if err != nil {
+			errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Unauthorized", nil)
+			return
+		}
+		if !claims.HasFreshStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute) {
+			errors.WriteError(w, http.StatusForbidden, CodeStepUpRequired, "Confirm it is you with a new login code", nil)
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (h *StaffHandler) HandleDeactivateStaff(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		errors.WriteError(w, http.StatusMethodNotAllowed, errors.CodeInvalidRequest, "Method not allowed", nil)
@@ -251,7 +280,7 @@ func (h *StaffHandler) HandleDeactivateStaff(w http.ResponseWriter, r *http.Requ
 	}
 
 	claims, err := h.extractClaims(r)
-	if err != nil || (claims.Role != RoleManager && claims.Role != RoleAdmin) {
+	if err != nil || !canManageStaff(claims) {
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Manager or Admin authorization required", nil)
 		return
 	}

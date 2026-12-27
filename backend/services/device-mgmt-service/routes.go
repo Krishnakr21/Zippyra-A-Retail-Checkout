@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/ctxkeys"
@@ -42,7 +43,7 @@ func SetupRoutes(deviceH *DeviceHandler) http.Handler {
 		}
 	}
 
-	stepUpMiddleware := middleware.RequireStepUp(jwt.STEP_UP_FRESHNESS_MINUTES)
+	stepUpMiddleware := middleware.RequireStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute)
 
 	// Device Endpoints
 	r.HandleFunc("/v1/device-mgmt/devices", tokenMiddleware(stepUpMiddleware(http.HandlerFunc(deviceH.HandleProvisionDevice)).ServeHTTP)).Methods("POST")

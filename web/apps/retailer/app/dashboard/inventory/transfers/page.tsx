@@ -3,6 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { DataTable, Column, Badge } from '@zippyra/ui';
 import { TransferOrder } from '@zippyra/types';
+import { useTransfers } from '@zippyra/hooks';
+import { LoadError } from '../../../components/LoadError';
+import { useSignedInStaff } from '../../../lib/session';
 
 export default function TransfersPage() {
   const [transfers, setTransfers] = useState<TransferOrder[]>([]);
@@ -12,25 +15,19 @@ export default function TransfersPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Form states
-  const [destStoreId, setDestStoreId] = useState('44444444-4444-4444-4444-444444444444');
-  const [barcode, setBarcode] = useState('8901030012345');
+  const [destStoreId, setDestStoreId] = useState('');
+  const [barcode, setBarcode] = useState('');
   const [qty, setQty] = useState(20);
 
-  const currentStoreId = '33333333-3333-3333-3333-333333333333';
+  const { store_id: currentStoreId, chain_id: chainId } = useSignedInStaff();
+  const { getTransfers, createTransfer, approveTransfer, shipTransfer, receiveTransfer } = useTransfers();
 
   const fetchTransfers = async () => {
     setLoading(true);
-    setErrorMsg('');
     try {
-      const res = await fetch(`/api/inventory/transfers?store_id=${currentStoreId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTransfers(data.transfers || []);
-      } else {
-        setErrorMsg('Failed to load inter-store transfers');
-      }
+      setTransfers((await getTransfers(chainId)).transfers || []);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error loading transfers');
+      setErrorMsg(`Could not load the transfers: ${err.message}`);
     } finally {
       setLoading(false);
     }
@@ -38,59 +35,52 @@ export default function TransfersPage() {
 
   useEffect(() => {
     fetchTransfers();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainId]);
 
-  const handleCreateTransfer = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const run = async (action: () => Promise<unknown>, failure: string) => {
     setErrorMsg('');
     try {
-      const res = await fetch('/api/inventory/transfers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await action();
+    } catch (err: any) {
+      setErrorMsg(`${failure}: ${err.message}`);
+      return;
+    }
+    setShowCreateModal(false);
+    fetchTransfers();
+  };
+
+  const handleCreateTransfer = (e: React.FormEvent) => {
+    e.preventDefault();
+    return run(
+      () =>
+        createTransfer({
           source_store_id: currentStoreId,
           dest_store_id: destStoreId,
           line_items: [{ barcode, qty_requested: qty }],
         }),
-      });
-
-      if (!res.ok) {
-        throw new Error('Failed to submit transfer request');
-      }
-
-      setShowCreateModal(false);
-      fetchTransfers();
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to create transfer');
-    }
+      'Could not request the transfer'
+    );
   };
 
-  const handleApprove = async (id: string) => {
-    try {
-      await fetch(`/api/warehouse/transfer/${id}/approve`, { method: 'PUT' });
-      fetchTransfers();
-    } catch (err: any) {
-      setErrorMsg('Failed to approve transfer');
-    }
-  };
+  const handleApprove = (id: string) => run(() => approveTransfer(id), 'Could not approve the transfer');
 
-  const handleShip = async (id: string) => {
-    try {
-      await fetch(`/api/warehouse/transfer/${id}/ship`, { method: 'PUT' });
-      fetchTransfers();
-    } catch (err: any) {
-      setErrorMsg('Failed to ship transfer');
-    }
-  };
+  // The whole requested quantity is shipped, and the whole shipped quantity received.
+  const handleShip = ({ id, line_items = [] }: TransferOrder) =>
+    run(
+      () => shipTransfer(id, line_items.map((item) => ({ barcode: item.barcode, qty_shipped: item.qty_requested }))),
+      'Could not ship the transfer'
+    );
 
-  const handleReceive = async (id: string) => {
-    try {
-      await fetch(`/api/warehouse/transfer/${id}/receive`, { method: 'PUT' });
-      fetchTransfers();
-    } catch (err: any) {
-      setErrorMsg('Failed to receive transfer');
-    }
-  };
+  const handleReceive = ({ id, line_items = [] }: TransferOrder) =>
+    run(
+      () =>
+        receiveTransfer(
+          id,
+          line_items.map((item) => ({ barcode: item.barcode, qty_received: item.qty_shipped ?? item.qty_requested }))
+        ),
+      'Could not receive the transfer'
+    );
 
   const filteredTransfers = transfers.filter((t) => {
     if (tab === 'OUTGOING') return t.source_store_id === currentStoreId;
@@ -130,7 +120,7 @@ export default function TransfersPage() {
             )}
             {row.status === 'APPROVED' && (
               <button
-                onClick={() => handleShip(row.id)}
+                onClick={() => handleShip(row)}
                 className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded"
               >
                 Ship Stock
@@ -138,7 +128,7 @@ export default function TransfersPage() {
             )}
             {row.status === 'IN_TRANSIT' && (
               <button
-                onClick={() => handleReceive(row.id)}
+                onClick={() => handleReceive(row)}
                 className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded"
               >
                 Receive Stock
@@ -165,11 +155,7 @@ export default function TransfersPage() {
         </button>
       </div>
 
-      {errorMsg && (
-        <div className="p-4 bg-rose-50 text-rose-800 rounded-lg text-sm border border-rose-200">
-          {errorMsg}
-        </div>
-      )}
+      <LoadError message={errorMsg} />
 
       {/* Filter Tabs */}
       <div className="flex gap-2 border-b border-gray-200 pb-2">

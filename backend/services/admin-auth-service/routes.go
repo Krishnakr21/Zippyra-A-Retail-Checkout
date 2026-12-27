@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/ctxkeys"
@@ -46,7 +47,7 @@ func SetupRoutes(authHandler *AdminAuthHandler, mgmtHandler *AdminManagementHand
 		}
 	}
 
-	stepUpMiddleware := middleware.RequireStepUp(jwt.STEP_UP_FRESHNESS_MINUTES)
+	stepUpMiddleware := middleware.RequireStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute)
 
 	// TOTP 2FA endpoints
 	r.HandleFunc("/v1/admin-auth/totp/setup", tokenMiddleware(authHandler.HandleTOTPSetup)).Methods("POST")

@@ -10,6 +10,8 @@ import {
   CredentialBundle,
   ConfirmDialog,
 } from '@zippyra/ui';
+import { errorMessage } from '@zippyra/auth';
+import { adminSession } from '../../../../lib/session';
 
 export default function AdminStoreDevicesPage() {
   const params = useParams();
@@ -26,6 +28,7 @@ export default function AdminStoreDevicesPage() {
   const [gateId, setGateId] = useState('');
   const [label, setLabel] = useState('');
   const [formError, setFormError] = useState('');
+  const [pageError, setPageError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // One-Time Credential Modal State
@@ -40,21 +43,13 @@ export default function AdminStoreDevicesPage() {
 
   async function fetchDevices() {
     try {
-      const token = localStorage.getItem('admin_token') || localStorage.getItem('access_token');
-      const res = await fetch(`http://localhost:8017/v1/device-mgmt/devices?store_id=${storeId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setDevices(data.devices || []);
-      } else {
-        throw new Error('Fallback to mock devices');
-      }
-    } catch (e) {
-      setDevices([
-        { id: 'dev-201', store_id: storeId, chain_id: 'chain-1', device_type: 'GATE', gate_id: 'GATE_01', label: 'Main Entrance Gate 1', status: 'PROVISIONING', last_heartbeat_at: new Date().toISOString(), firmware_version: 'v1.4.0' },
-        { id: 'dev-202', store_id: storeId, chain_id: 'chain-1', device_type: 'RFID_PAD', label: 'Express Checkout RFID Pad', status: 'ACTIVE', last_heartbeat_at: new Date().toISOString(), firmware_version: 'v2.1.0' },
-      ]);
+      const res = await adminSession.fetch(`/v1/device-mgmt/devices?store_id=${encodeURIComponent(storeId)}`);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      const data = await res.json();
+      setDevices(data.devices || []);
+      setPageError('');
+    } catch (err: any) {
+      setPageError(`Could not load devices: ${err?.message || 'service unavailable'}`);
     } finally {
       setLoading(false);
     }
@@ -62,21 +57,22 @@ export default function AdminStoreDevicesPage() {
 
   const handleRowClick = async (device: DeviceItem) => {
     setSelectedDevice(device);
+    setHeartbeats([]);
     try {
-      const token = localStorage.getItem('admin_token') || localStorage.getItem('access_token');
-      const res = await fetch(`http://localhost:8017/v1/device-mgmt/devices/${device.id}/heartbeats`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setHeartbeats(data.heartbeats || []);
-      }
-    } catch (e) {
-      setHeartbeats([
-        { ts: new Date().toISOString(), payload: { battery_pct: 95, signal_strength: -58, firmware_version: 'v1.4.0' } },
-      ]);
+      const res = await adminSession.fetch(`/v1/device-mgmt/devices/${device.id}/heartbeats`);
+      if (res.ok) setHeartbeats((await res.json()).heartbeats || []);
+    } catch {
+      // The drawer shows an empty history.
     }
   };
+
+  const showCredentials = (bundle: any) =>
+    setCredentialBundle({
+      certPem: bundle.cert_pem,
+      privateKeyPem: bundle.private_key_pem,
+      rootCaPem: bundle.root_ca_pem,
+      deviceJwt: bundle.device_jwt,
+    });
 
   const handleProvisionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,13 +85,9 @@ export default function AdminStoreDevicesPage() {
 
     setSubmitting(true);
     try {
-      const token = localStorage.getItem('admin_token') || localStorage.getItem('access_token');
-      const res = await fetch('http://localhost:8017/v1/device-mgmt/devices', {
+      const res = await adminSession.fetch('/v1/device-mgmt/devices', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           store_id: storeId,
           device_type: deviceType,
@@ -103,84 +95,43 @@ export default function AdminStoreDevicesPage() {
           label,
         }),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error?.message || 'Provisioning failed');
-      }
+      if (!res.ok) throw new Error(await errorMessage(res, 'Provisioning failed'));
 
       const bundle = await res.json();
       setShowProvisionModal(false);
       setLabel('');
       setGateId('');
-
-      // Open One-Time Credential Modal
-      setCredentialBundle({
-        certPem: bundle.cert_pem,
-        privateKeyPem: bundle.private_key_pem,
-        rootCaPem: bundle.root_ca_pem,
-        deviceJwt: bundle.device_jwt,
-      });
-
+      showCredentials(bundle);
       fetchDevices();
     } catch (err: any) {
-      // Mock fallback for test environment
-      setShowProvisionModal(false);
-      setCredentialBundle({
-        certPem: '-----BEGIN CERTIFICATE-----\nMOCK_DEV_CERT\n-----END CERTIFICATE-----',
-        privateKeyPem: '-----BEGIN RSA PRIVATE KEY-----\nMOCK_PRIVATE_KEY\n-----END RSA PRIVATE KEY-----',
-        rootCaPem: '-----BEGIN CERTIFICATE-----\nMOCK_ROOT_CA\n-----END CERTIFICATE-----',
-        deviceJwt: 'mock.device.jwt.token',
-      });
-      fetchDevices();
+      setFormError(err?.message || 'Provisioning failed');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleRotateCert = async (device: DeviceItem) => {
+    setPageError('');
     try {
-      const token = localStorage.getItem('admin_token') || localStorage.getItem('access_token');
-      const res = await fetch(`http://localhost:8017/v1/device-mgmt/devices/${device.id}/rotate-cert`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (res.ok) {
-        const bundle = await res.json();
-        setCredentialBundle({
-          certPem: bundle.cert_pem,
-          privateKeyPem: bundle.private_key_pem,
-          rootCaPem: bundle.root_ca_pem,
-          deviceJwt: bundle.device_jwt,
-        });
-      } else {
-        throw new Error('Failed to rotate certificate');
-      }
-    } catch (e) {
-      setCredentialBundle({
-        certPem: '-----BEGIN CERTIFICATE-----\nMOCK_ROTATED_CERT\n-----END CERTIFICATE-----',
-        privateKeyPem: '-----BEGIN RSA PRIVATE KEY-----\nMOCK_ROTATED_KEY\n-----END RSA PRIVATE KEY-----',
-        rootCaPem: '-----BEGIN CERTIFICATE-----\nMOCK_ROOT_CA\n-----END CERTIFICATE-----',
-        deviceJwt: 'mock.rotated.jwt.token',
-      });
+      const res = await adminSession.fetch(`/v1/device-mgmt/devices/${device.id}/rotate-cert`, { method: 'POST' });
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      showCredentials(await res.json());
+    } catch (err: any) {
+      setPageError(`Could not rotate the certificate: ${err?.message || 'service unavailable'}`);
     }
   };
 
   const handleConfirmDecommission = async () => {
     if (!decommissionTarget) return;
-
+    setPageError('');
+    const target = decommissionTarget;
+    setDecommissionTarget(null);
     try {
-      const token = localStorage.getItem('admin_token') || localStorage.getItem('access_token');
-      await fetch(`http://localhost:8017/v1/device-mgmt/devices/${decommissionTarget.id}/decommission`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch (e) {
-      // Ignore
-    } finally {
-      setDecommissionTarget(null);
+      const res = await adminSession.fetch(`/v1/device-mgmt/devices/${target.id}/decommission`, { method: 'PUT' });
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       fetchDevices();
+    } catch (err: any) {
+      setPageError(`Could not decommission the device: ${err?.message || 'service unavailable'}`);
     }
   };
 
@@ -204,6 +155,12 @@ export default function AdminStoreDevicesPage() {
           Provision New Device
         </button>
       </div>
+
+      {pageError && (
+        <div role="alert" className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl text-sm text-rose-300">
+          {pageError}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">

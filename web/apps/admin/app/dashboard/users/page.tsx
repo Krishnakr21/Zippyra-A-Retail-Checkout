@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { adminSession } from '../../lib/session';
 
 interface StaffUser {
   id: string;
@@ -16,7 +17,6 @@ interface StaffUser {
   created_at: string;
 }
 
-const RETAILER_AUTH_SERVICE_URL = process.env.NEXT_PUBLIC_RETAILER_AUTH_SERVICE_URL || 'http://localhost:8012';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<StaffUser[]>([]);
@@ -34,7 +34,7 @@ export default function UsersPage() {
       if (search) params.set('search', search);
       if (roleFilter) params.set('role', roleFilter);
 
-      const res = await fetch(`${RETAILER_AUTH_SERVICE_URL}/v1/retailer-auth/admin/users?${params}`);
+      const res = await adminSession.fetch(`/v1/retailer-auth/admin/users?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setUsers(data.users || []);
@@ -54,7 +54,7 @@ export default function UsersPage() {
     setSelectedUser(user);
     setUnmasking(true);
     try {
-      const res = await fetch(`${RETAILER_AUTH_SERVICE_URL}/v1/retailer-auth/admin/users/${user.id}`);
+      const res = await adminSession.fetch(`/v1/retailer-auth/admin/users/${user.id}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setSelectedUser(data);
@@ -103,7 +103,7 @@ export default function UsersPage() {
 
       {error && (
         <div className="dev-banner" style={{ marginBottom: '1rem' }}>
-          ⚠ retailer-auth-service unavailable — showing mock user list
+          ⚠ Could not load users: {error}
         </div>
       )}
 
@@ -210,9 +210,3 @@ export default function UsersPage() {
     </div>
   );
 }
-
-const MOCK_USERS: StaffUser[] = [
-  { id: 'usr-001', name: 'Rajesh Kumar', phone_masked: '+91XXXXXX4321', email_masked: 'r***@retailer.com', role: 'STORE_MANAGER', store_id: 's-001', store_name: 'Reliance Fresh — Koramangala', status: 'ACTIVE', created_at: '2025-06-15T00:00:00Z' },
-  { id: 'usr-002', name: 'Sunita Sharma', phone_masked: '+91XXXXXX9876', email_masked: 's***@dmart.com', role: 'CASHIER', store_id: 's-002', store_name: 'DMart — HSR Layout', status: 'ACTIVE', created_at: '2025-07-02T00:00:00Z' },
-  { id: 'usr-003', name: 'Vikram Singh', phone_masked: '+91XXXXXX1122', email_masked: 'v***@spencers.com', role: 'INVENTORY_CLERK', store_id: 's-003', store_name: 'Spencer\'s — MG Road', status: 'INACTIVE', created_at: '2025-08-11T00:00:00Z' },
-];

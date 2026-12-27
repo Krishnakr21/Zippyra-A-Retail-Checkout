@@ -110,7 +110,7 @@ func (h *InventoryHandler) GetLowStockHandler(w http.ResponseWriter, r *http.Req
 
 func (h *InventoryHandler) AdjustStockHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 
 	var req AdjustStockRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -175,7 +175,7 @@ func (h *InventoryHandler) AdjustStockHandler(w http.ResponseWriter, r *http.Req
 
 func (h *InventoryHandler) StockCountHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 
 	var req StockCountRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

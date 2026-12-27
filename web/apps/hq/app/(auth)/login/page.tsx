@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { errorMessage } from '@zippyra/auth';
+import { hqSession } from '../../lib/session';
 
 export default function LoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [phone, setPhone] = useState('+919876543210');
+  const [phone, setPhone] = useState('');
+  const phoneNumber = phone.replace(/[\s-]/g, '');
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -17,25 +20,16 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:8016/v1/chain-hq/otp/send', {
+      const res = await fetch('/v1/chain-hq/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ phone: phoneNumber }),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error?.message || 'Phone number is not registered for Chain HQ access');
-      }
-
+      if (!res.ok) throw new Error(await errorMessage(res, 'Could not send the code'));
+      setOtp('');
       setStep('otp');
     } catch (err: any) {
-      // Mock fallback for test environment
-      if (phone === '+919876543210' || phone === '+919000000000') {
-        setStep('otp');
-      } else {
-        setError(err.message || 'Failed to send OTP');
-      }
+      setError(err?.message || 'Could not reach the login service');
     } finally {
       setLoading(false);
     }
@@ -47,41 +41,18 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:8016/v1/chain-hq/otp/verify', {
+      const res = await fetch('/v1/chain-hq/otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, otp, device_id: 'web-browser-1' }),
+        body: JSON.stringify({ phone: phoneNumber, otp, device_id: 'web' }),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error?.message || 'Invalid OTP');
-      }
+      if (!res.ok) throw new Error(await errorMessage(res, 'Invalid code'));
 
       const data = await res.json();
-      localStorage.setItem('hq_access_token', data.access_token);
-      localStorage.setItem('hq_user', JSON.stringify(data.user));
-      document.cookie = `hq_session=true; path=/`;
-
+      hqSession.save(data.access_token, data.user);
       router.push('/dashboard');
     } catch (err: any) {
-      // Mock fallback for test verification
-      if (otp === '123456') {
-        const mockUser = {
-          id: 'owner-001',
-          chain_id: 'chain-reliance-01',
-          phone,
-          name: 'Mukesh Ambani',
-          role: 'OWNER',
-          chain_name: 'Reliance Digital',
-        };
-        localStorage.setItem('hq_access_token', 'mock-hq-token-123');
-        localStorage.setItem('hq_user', JSON.stringify(mockUser));
-        document.cookie = `hq_session=true; path=/`;
-        router.push('/dashboard');
-      } else {
-        setError(err.message || 'Invalid OTP code');
-      }
+      setError(err?.message || 'Could not reach the login service');
     } finally {
       setLoading(false);
     }
@@ -163,11 +134,13 @@ export default function LoginPage() {
                 maxLength={6}
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
-                placeholder="123456"
+                placeholder="000000"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 className="w-full px-4 py-3 text-center tracking-widest text-2xl font-mono rounded-xl bg-slate-900/80 border border-slate-700/60 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
               />
               <p className="mt-2 text-xs text-slate-500 text-center">
-                OTP sent to {phone}. (Use <code className="text-slate-300">123456</code> for testing)
+                OTP sent to {phone}
               </p>
             </div>
 

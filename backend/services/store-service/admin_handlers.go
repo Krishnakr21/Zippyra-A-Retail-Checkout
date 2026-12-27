@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
@@ -76,12 +77,7 @@ func getClaimsFromRequest(r *http.Request, jwtSecret string) *jwt.Claims {
 			return claims
 		}
 	}
-	return &jwt.Claims{
-		UserID:   r.Header.Get("X-User-ID"),
-		UserType: r.Header.Get("X-User-Type"),
-		Role:     r.Header.Get("X-User-Role"),
-		StoreID:  r.Header.Get("X-Store-ID"),
-	}
+	return devauth.HeaderClaims(r)
 }
 
 // ── InternalAdminWriteHandler — SYSTEM-JWT-only write paths ──────────────────
@@ -101,7 +97,7 @@ func NewInternalAdminWriteHandler(repo Repository, jwtSecret string) *InternalAd
 
 func (h *InternalAdminWriteHandler) requireSystem(r *http.Request) bool {
 	claims := getClaimsFromRequest(r, h.jwtSecret)
-	return claims != nil && (claims.UserType == "SYSTEM" || r.Header.Get("X-Internal-Service") == "admin-store-service")
+	return claims != nil && claims.UserType == "SYSTEM"
 }
 
 // POST /v1/store/internal/admin-write/stores

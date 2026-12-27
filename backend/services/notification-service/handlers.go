@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/devauth"
 	sharedErrors "github.com/zippyra/backend/shared/errors"
 	"github.com/zippyra/backend/shared/jwt"
 )
@@ -19,7 +20,7 @@ type NotificationHandler struct {
 func NewNotificationHandler(repo NotificationRepository) *NotificationHandler {
 	return &NotificationHandler{
 		repo:      repo,
-		jwtSecret: "dev-secret-key-change-in-prod",
+		jwtSecret: jwt.SecretFromEnv(),
 	}
 }
 
@@ -33,13 +34,8 @@ func (h *NotificationHandler) extractClaims(r *http.Request) (*jwt.Claims, error
 		}
 	}
 
-	userID := r.Header.Get("X-User-ID")
-	role := r.Header.Get("X-User-Role")
-	if userID != "" {
-		return &jwt.Claims{
-			UserID: userID,
-			Role:   role,
-		}, nil
+	if claims := devauth.HeaderClaims(r); claims != nil && claims.UserID != "" {
+		return claims, nil
 	}
 	return nil, sharedErrors.NewAPIError(sharedErrors.CodeUnauthorized, "Unauthorized", nil)
 }

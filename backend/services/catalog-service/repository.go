@@ -30,7 +30,8 @@ type Repository interface {
 	GetDeltaSyncProducts(ctx context.Context, storeID string, sinceSeq int64, limit int) ([]*Product, []string, int64, bool, error)
 	GetCategoriesByChain(ctx context.Context, chainID string) ([]*Category, error)
 	GetHSNRate(ctx context.Context, hsnCode string) (*HsnGstRate, error)
-	AdminListProducts(ctx context.Context, storeID string, page, pageSize int) ([]*Product, int64, error)
+	// AdminListProducts filters by store, by chain, or by both. An empty value means any.
+	AdminListProducts(ctx context.Context, storeID, chainID string, page, pageSize int) ([]*Product, int64, error)
 	CreateImportJob(ctx context.Context, job *CatalogImportJob) error
 	GetImportJob(ctx context.Context, jobID string) (*CatalogImportJob, error)
 	UpdateImportJob(ctx context.Context, job *CatalogImportJob) error
@@ -825,7 +826,7 @@ func (m *MemoryRepository) UpdateImportJob(ctx context.Context, job *CatalogImpo
 	return nil
 }
 
-func (p *PostgresRepository) AdminListProducts(ctx context.Context, storeID string, page, pageSize int) ([]*Product, int64, error) {
+func (p *PostgresRepository) AdminListProducts(ctx context.Context, storeID, chainID string, page, pageSize int) ([]*Product, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -835,8 +836,9 @@ func (p *PostgresRepository) AdminListProducts(ctx context.Context, storeID stri
 	offset := (page - 1) * pageSize
 
 	var total int64
-	countQuery := `SELECT COUNT(*) FROM products WHERE store_id = $1 AND deleted_at IS NULL`
-	if err := p.database.QueryRowContext(ctx, countQuery, storeID).Scan(&total); err != nil {
+	countQuery := `SELECT COUNT(*) FROM products
+		WHERE ($1 = '' OR store_id = NULLIF($1, '')::uuid) AND ($2 = '' OR chain_id = NULLIF($2, '')::uuid) AND deleted_at IS NULL`
+	if err := p.database.QueryRowContext(ctx, countQuery, storeID, chainID).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("failed to count products: %w", err)
 	}
 
@@ -848,12 +850,12 @@ func (p *PostgresRepository) AdminListProducts(ctx context.Context, storeID stri
 		       pr.created_at, pr.updated_at
 		FROM products pr
 		LEFT JOIN hsn_gst_rates hsn ON pr.hsn_code = hsn.hsn_code
-		WHERE pr.store_id = $1 AND pr.deleted_at IS NULL
+		WHERE ($1 = '' OR pr.store_id = NULLIF($1, '')::uuid) AND ($2 = '' OR pr.chain_id = NULLIF($2, '')::uuid) AND pr.deleted_at IS NULL
 		ORDER BY pr.created_at DESC
-		LIMIT $2 OFFSET $3
+		LIMIT $3 OFFSET $4
 	`
 
-	rows, err := p.database.QueryContext(ctx, query, storeID, pageSize, offset)
+	rows, err := p.database.QueryContext(ctx, query, storeID, chainID, pageSize, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to list products: %w", err)
 	}
@@ -881,13 +883,13 @@ func (p *PostgresRepository) AdminListProducts(ctx context.Context, storeID stri
 	return products, total, nil
 }
 
-func (m *MemoryRepository) AdminListProducts(ctx context.Context, storeID string, page, pageSize int) ([]*Product, int64, error) {
+func (m *MemoryRepository) AdminListProducts(ctx context.Context, storeID, chainID string, page, pageSize int) ([]*Product, int64, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	var matched []*Product
 	for _, p := range m.products {
-		if p.StoreID == storeID && p.DeletedAt == nil {
+		if (storeID == "" || p.StoreID == storeID) && (chainID == "" || p.ChainID == chainID) && p.DeletedAt == nil {
 			matched = append(matched, p)
 		}
 	}

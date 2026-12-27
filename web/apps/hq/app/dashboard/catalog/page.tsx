@@ -1,38 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { LoadError } from '../../components/LoadError';
+import { useChainData } from '../../lib/useChainData';
 
 export default function CatalogDirectoryPage() {
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchCatalog() {
-      try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch('http://localhost:8016/v1/chain-hq/catalog', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setProducts(json.products || []);
-        } else {
-          throw new Error('Failed to fetch catalog');
-        }
-      } catch (err) {
-        // Mock fallback data for testing
-        setProducts([
-          { barcode: '8901234567890', name: 'Samsung Galaxy S24 Ultra 5G', category: 'Smartphones', price_paise: 12999900, hsn_code: '85171200' },
-          { barcode: '8901234567891', name: 'Sony WH-1000XM5 Wireless Headphones', category: 'Audio', price_paise: 2999000, hsn_code: '85183000' },
-          { barcode: '8901234567892', name: 'LG C3 55" 4K OLED Smart TV', category: 'Television', price_paise: 11499000, hsn_code: '85287200' },
-        ]);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchCatalog();
-  }, []);
+  const { data: products, loading, error } = useChainData<any[]>('/v1/chain-hq/catalog', (json) => json.products || [], []);
 
   return (
     <div className="space-y-6">
@@ -45,11 +18,11 @@ export default function CatalogDirectoryPage() {
         <div>
           <select className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 focus:outline-none">
             <option value="">All Stores (Chain Master)</option>
-            <option value="store-001">Reliance Digital Flagship</option>
-            <option value="store-002">Reliance Digital Express</option>
           </select>
         </div>
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">

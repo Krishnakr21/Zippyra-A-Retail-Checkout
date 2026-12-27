@@ -3,20 +3,18 @@
 import React, { useEffect, useState, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { errorMessage } from '@zippyra/auth';
+import { adminSession } from '../../lib/session';
 
 interface Store {
   id: string;
   name: string;
-  code: string;
   address: string;
   city: string;
   status: string;
   chain_id?: string;
-  chain_name?: string;
   created_at: string;
 }
-
-const ADMIN_STORE_SERVICE_URL = process.env.NEXT_PUBLIC_ADMIN_STORE_SERVICE_URL || 'http://localhost:8091';
 
 export default function StoresListPage() {
   return (
@@ -34,6 +32,7 @@ function StoresListPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [total, setTotal] = useState(0);
+  const [chainNames, setChainNames] = useState<Record<string, string>>({});
 
   const search = searchParams.get('search') || '';
   const statusFilter = searchParams.get('status') || '';
@@ -51,10 +50,8 @@ function StoresListPageContent() {
       if (search) params.set('search', search);
       if (statusFilter) params.set('status', statusFilter);
 
-      const res = await fetch(`${ADMIN_STORE_SERVICE_URL}/v1/admin-store/stores?${params}`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN' }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await adminSession.fetch(`/v1/admin-store/stores?${params}`);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       const data = await res.json();
       setStores(data.stores || []);
       setTotal(data.total || 0);
@@ -69,9 +66,17 @@ function StoresListPageContent() {
 
   useEffect(() => { fetchStores(); }, [fetchStores]);
 
+  useEffect(() => {
+    adminSession
+      .fetch('/v1/admin-store/chains')
+      .then((res) => (res.ok ? res.json() : { chains: [] }))
+      .then((data) => setChainNames(Object.fromEntries((data.chains || []).map((chain: any) => [chain.id, chain.name]))))
+      .catch(() => {});
+  }, []);
+
   const statusBadge = (status: string) => {
     const map: Record<string, string> = {
-      ACTIVE: 'badge-active', INACTIVE: 'badge-inactive', SUSPENDED: 'badge-suspended', ONBOARDING: 'badge-pending',
+      ACTIVE: 'badge-active', INACTIVE: 'badge-inactive', UNDER_MAINTENANCE: 'badge-pending',
     };
     return <span className={`badge ${map[status] || 'badge-inactive'}`}>{status}</span>;
   };
@@ -112,8 +117,7 @@ function StoresListPageContent() {
           <option value="">All Statuses</option>
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
-          <option value="SUSPENDED">Suspended</option>
-          <option value="ONBOARDING">Onboarding</option>
+          <option value="UNDER_MAINTENANCE">Under maintenance</option>
         </select>
         <span style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem', marginLeft: 'auto' }}>
           {total} store{total !== 1 ? 's' : ''}
@@ -122,7 +126,7 @@ function StoresListPageContent() {
 
       {error && (
         <div className="dev-banner" style={{ marginBottom: '1rem' }}>
-          ⚠ store-service unavailable — showing mock data
+          ⚠ Could not load stores: {error}
         </div>
       )}
 
@@ -132,7 +136,6 @@ function StoresListPageContent() {
           <thead>
             <tr>
               <th>Store Name</th>
-              <th>Code</th>
               <th>City</th>
               <th>Chain</th>
               <th>Status</th>
@@ -142,15 +145,14 @@ function StoresListPageContent() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '3rem' }}><span className="spinner" style={{ margin: '0 auto' }} /></td></tr>
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '3rem' }}><span className="spinner" style={{ margin: '0 auto' }} /></td></tr>
             ) : stores.length === 0 ? (
-              <tr><td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>No stores found</td></tr>
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: 'var(--color-text-muted)' }}>No stores found</td></tr>
             ) : stores.map((store) => (
               <tr key={store.id}>
                 <td style={{ fontWeight: 600 }}>{store.name}</td>
-                <td><code style={{ fontSize: '0.75rem', color: '#a5b4fc' }}>{store.code}</code></td>
                 <td>{store.city}</td>
-                <td>{store.chain_name || '—'}</td>
+                <td>{(store.chain_id && chainNames[store.chain_id]) || '—'}</td>
                 <td>{statusBadge(store.status)}</td>
                 <td style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem' }}>
                   {new Date(store.created_at).toLocaleDateString('en-IN')}
@@ -177,11 +179,3 @@ function StoresListPageContent() {
     </div>
   );
 }
-
-const MOCK_STORES: Store[] = [
-  { id: 's-001', name: 'Reliance Fresh — Koramangala', code: 'RF-BLR-001', address: '4th Block, Koramangala', city: 'Bengaluru', status: 'ACTIVE', chain_name: 'Reliance Retail', created_at: '2025-06-15T10:00:00Z' },
-  { id: 's-002', name: 'DMart — HSR Layout', code: 'DM-BLR-003', address: 'HSR Layout Sector 2', city: 'Bengaluru', status: 'ACTIVE', chain_name: 'DMart', created_at: '2025-07-01T10:00:00Z' },
-  { id: 's-003', name: 'Spencer\'s Retail — MG Road', code: 'SP-BLR-001', address: 'MG Road', city: 'Bengaluru', status: 'ONBOARDING', chain_name: 'Spencer\'s', created_at: '2025-08-10T10:00:00Z' },
-  { id: 's-004', name: 'Fresh Basket — Indiranagar', code: 'FB-BLR-001', address: '100ft Road, Indiranagar', city: 'Bengaluru', status: 'ACTIVE', created_at: '2025-05-20T10:00:00Z' },
-  { id: 's-005', name: 'Big Bazaar — Whitefield', code: 'BB-BLR-002', address: 'Whitefield Main Road', city: 'Bengaluru', status: 'SUSPENDED', chain_name: 'Future Group', created_at: '2025-04-12T10:00:00Z' },
-];

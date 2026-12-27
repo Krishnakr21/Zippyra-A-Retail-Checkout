@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { adminSession } from '../../lib/session';
 
 interface AuditAction {
   id: string;
@@ -15,7 +16,6 @@ interface AuditAction {
   created_at: string;
 }
 
-const AUDIT_SERVICE_URL = process.env.NEXT_PUBLIC_AUDIT_SERVICE_URL || 'http://localhost:8015';
 
 export default function AuditLogPage() {
   const [actions, setActions] = useState<AuditAction[]>([]);
@@ -42,7 +42,7 @@ export default function AuditLogPage() {
       if (actionTypeFilter) params.set('action_type', actionTypeFilter);
       if (actorIdFilter) params.set('actor_id', actorIdFilter);
 
-      const res = await fetch(`${AUDIT_SERVICE_URL}/v1/audit/actions?${params}`);
+      const res = await adminSession.fetch(`/v1/audit/actions?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setActions(data.actions || []);
@@ -184,42 +184,3 @@ export default function AuditLogPage() {
     </div>
   );
 }
-
-const MOCK_AUDIT_ACTIONS: AuditAction[] = [
-  {
-    id: 'aud-001',
-    actor_id: 'admin-001',
-    actor_name: 'Jane Doe',
-    action_type: 'store.created',
-    target_type: 'store',
-    target_id: 's-001',
-    payload: { name: 'Reliance Fresh — Koramangala', city: 'Bengaluru', code: 'RF-BLR-001' },
-    source_service: 'store-service',
-    request_id: 'req-9812739812739812',
-    created_at: '2026-07-31T19:40:00Z',
-  },
-  {
-    id: 'aud-002',
-    actor_id: 'admin-001',
-    actor_name: 'Jane Doe',
-    action_type: 'user.pii_accessed',
-    target_type: 'staff_user',
-    target_id: 'usr-001',
-    payload: { inspected_fields: ['phone', 'email'], reason: 'Support investigation' },
-    source_service: 'retailer-auth-service',
-    request_id: 'req-1238912389123891',
-    created_at: '2026-07-31T19:42:15Z',
-  },
-  {
-    id: 'aud-003',
-    actor_id: 'admin-002',
-    actor_name: 'Rahul M.',
-    action_type: 'store.qr_rotated',
-    target_type: 'store',
-    target_id: 's-002',
-    payload: { previous_token_invalidated: true },
-    source_service: 'store-service',
-    request_id: 'req-4412390123901293',
-    created_at: '2026-07-31T19:50:00Z',
-  },
-];

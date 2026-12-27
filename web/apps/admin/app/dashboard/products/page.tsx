@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { errorMessage } from '@zippyra/auth';
+import { adminSession } from '../../lib/session';
 
 interface ProductItem {
   id: string;
@@ -18,32 +20,53 @@ interface ProductItem {
   image_processing_status?: 'PENDING' | 'PROCESSED' | 'FAILED' | string;
 }
 
-const CATALOG_SERVICE_URL = process.env.NEXT_PUBLIC_CATALOG_SERVICE_URL || 'http://localhost:8083';
+interface Store {
+  id: string;
+  name: string;
+  city: string;
+  chain_id: string;
+}
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [storeId, setStoreId] = useState('store-001');
+  const [stores, setStores] = useState<Store[]>([]);
+  const [storeId, setStoreId] = useState('');
 
   // New Product Modal State
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
-  const [barcode, setBarcode] = useState('8901030000018');
-  const [price, setPrice] = useState('150');
-  const [mrp, setMrp] = useState('200');
-  const [hsnCode, setHsnCode] = useState('1001');
-  const [imageUrl, setImageUrl] = useState('raw/product_image_001.png');
+  const [barcode, setBarcode] = useState('');
+  const [price, setPrice] = useState('');
+  const [mrp, setMrp] = useState('');
+  const [hsnCode, setHsnCode] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [creating, setCreating] = useState(false);
 
+  useEffect(() => {
+    adminSession
+      .fetch('/v1/admin-store/stores?page_size=100')
+      .then(async (res) => {
+        if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+        const list: Store[] = (await res.json()).stores || [];
+        setStores(list);
+        setStoreId(list[0]?.id || '');
+        if (list.length === 0) setLoading(false);
+      })
+      .catch((err) => {
+        setError(`Could not load stores: ${err.message}`);
+        setLoading(false);
+      });
+  }, []);
+
   const fetchProducts = useCallback(async () => {
+    if (!storeId) return;
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${CATALOG_SERVICE_URL}/v1/catalog/admin/products?store_id=${storeId}&page=1&page_size=50`, {
-        headers: { 'X-User-Type': 'ADMIN', 'X-User-Role': 'ADMIN', 'X-Chain-ID': 'chain-001' }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await adminSession.fetch(`/v1/catalog/admin/products?store_id=${storeId}&page=1&page_size=50`);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       const data = await res.json();
       setProducts(data.products || []);
     } catch (err: any) {
@@ -63,33 +86,33 @@ export default function AdminProductsPage() {
     if (!name || !barcode || !price) return;
     setCreating(true);
     try {
+      const chainId = stores.find((store) => store.id === storeId)?.chain_id || '';
       const pricePaise = Math.round(parseFloat(price) * 100);
       const mrpPaise = Math.round(parseFloat(mrp) * 100);
 
-      const res = await fetch(`${CATALOG_SERVICE_URL}/v1/catalog/admin/products`, {
+      const res = await adminSession.fetch('/v1/catalog/admin/products', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-Type': 'ADMIN',
-          'X-User-Role': 'ADMIN',
-          'X-Chain-ID': 'chain-001'
-        },
+        headers: { 'Content-Type': 'application/json', 'X-Chain-ID': chainId },
         body: JSON.stringify({
           store_id: storeId,
-          chain_id: 'chain-001',
+          chain_id: chainId,
           name,
           barcode,
           price_paise: pricePaise,
           mrp_paise: mrpPaise,
           hsn_code: hsnCode,
-          image_url: imageUrl,
+          ...(imageUrl ? { image_url: imageUrl } : {}),
         }),
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
       setShowModal(false);
       setName('');
-      setImageUrl('raw/product_image_' + Math.floor(Math.random() * 1000) + '.png');
+      setBarcode('');
+      setPrice('');
+      setMrp('');
+      setHsnCode('');
+      setImageUrl('');
       fetchProducts();
     } catch (err: any) {
       alert(err.message || 'Failed to create product');
@@ -99,7 +122,7 @@ export default function AdminProductsPage() {
   };
 
   const renderImageStatus = (prod: ProductItem) => {
-    const status = prod.image_processing_status || 'PROCESSED';
+    const status = prod.image_processing_status;
     if (status === 'PENDING') {
       return <span className="badge badge-pending">⏳ Processing image...</span>;
     }
@@ -129,7 +152,7 @@ export default function AdminProductsPage() {
           <h1>Product Catalog</h1>
           <p>Manage store inventory, barcodes, and automated S3 image processing status</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+        <button className="btn btn-primary" onClick={() => setShowModal(true)} disabled={!storeId}>
           + Add Product
         </button>
       </div>
@@ -143,14 +166,11 @@ export default function AdminProductsPage() {
       {/* Filter / Search Bar */}
       <div className="card" style={{ marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
         <div style={{ flex: 1 }}>
-          <label className="input-label">Filter by Store ID</label>
-          <input
-            type="text"
-            className="input"
-            value={storeId}
-            onChange={(e) => setStoreId(e.target.value)}
-            placeholder="e.g. store-001"
-          />
+          <label className="input-label" htmlFor="product-store">Store</label>
+          <select id="product-store" className="select" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+            {stores.length === 0 && <option value="">No stores yet</option>}
+            {stores.map((store) => <option key={store.id} value={store.id}>{store.name}, {store.city}</option>)}
+          </select>
         </div>
         <button className="btn btn-secondary" onClick={fetchProducts} style={{ marginTop: '1.5rem' }}>
           Refresh

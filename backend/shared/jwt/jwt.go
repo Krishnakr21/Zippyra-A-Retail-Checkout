@@ -5,10 +5,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+
+	"github.com/zippyra/backend/shared/runenv"
 )
 
 const STEP_UP_FRESHNESS_MINUTES = 10
@@ -29,6 +32,65 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+// HasFreshStepUp reports whether the holder passed a 2FA step-up within maxAge.
+func (c *Claims) HasFreshStepUp(maxAge time.Duration) bool {
+	if c == nil || c.StepUpAt <= 0 {
+		return false
+	}
+	elapsed := time.Since(time.Unix(c.StepUpAt, 0))
+	return elapsed >= 0 && elapsed <= maxAge
+}
+
+// IsPlatformAdmin reports whether the token belongs to a Zippyra administrator
+// who may change data. Tokens from admin-auth-service carry one of these roles;
+// SUPPORT is read-only.
+func (c *Claims) IsPlatformAdmin() bool {
+	return c != nil && c.UserType == "ADMIN" && c.AdminID != "" &&
+		(c.Role == "SUPER_ADMIN" || c.Role == "PLATFORM_ADMIN")
+}
+
+// devSecret is the fallback for local development. It is published in this
+// repository, so a token signed with it proves nothing outside a laptop.
+const devSecret = "zippyra-dev-jwt-secret-key-32bytes"
+
+// ErrInsecureSecret is returned when a deployed service has no private signing key.
+var ErrInsecureSecret = errors.New("JWT_SECRET must be set to a private value outside local development")
+
+func isPublishedSecret(secret string) bool {
+	switch secret {
+	case "", devSecret, "dev-secret-key-change-in-prod", "dev-jwt-secret-key-32chars-min!!":
+		return true
+	}
+	return false
+}
+
+// signingSecret applies the local fallback and refuses published keys in deployments.
+func signingSecret(secret string) (string, error) {
+	if isPublishedSecret(secret) && !runenv.IsLocal() {
+		return "", ErrInsecureSecret
+	}
+	if secret == "" {
+		return devSecret, nil
+	}
+	return secret, nil
+}
+
+// SecretFromEnv returns JWT_SECRET, or the local development fallback.
+func SecretFromEnv() string {
+	if secret := os.Getenv("JWT_SECRET"); secret != "" {
+		return secret
+	}
+	return devSecret
+}
+
+// CheckSecret returns ErrInsecureSecret if a deployed service would sign with a
+// published key. Login services call it at startup, so a missing JWT_SECRET shows
+// up as one clear error instead of every login failing.
+func CheckSecret(secret string) error {
+	_, err := signingSecret(secret)
+	return err
+}
+
 // GenerateAccessToken creates a signed JWT access token.
 func GenerateAccessToken(userID, deviceID, secret string, ttl time.Duration) (string, error) {
 	return GenerateAccessTokenWithSession(userID, deviceID, "", secret, ttl)
@@ -36,8 +98,9 @@ func GenerateAccessToken(userID, deviceID, secret string, ttl time.Duration) (st
 
 // GenerateAccessTokenWithSession creates a signed JWT access token containing SessionID.
 func GenerateAccessTokenWithSession(userID, deviceID, sessionID, secret string, ttl time.Duration) (string, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return "", err
 	}
 	now := time.Now()
 	claims := Claims{
@@ -61,8 +124,9 @@ func GenerateAccessTokenWithSession(userID, deviceID, sessionID, secret string, 
 
 // GenerateToken creates a signed token from a Claims struct.
 func GenerateToken(claims *Claims, secret string, ttl time.Duration) (string, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return "", err
 	}
 	now := time.Now()
 	claims.RegisteredClaims = jwt.RegisteredClaims{
@@ -94,8 +158,9 @@ func HashRefreshToken(rawToken string) string {
 
 // ParseAndVerifyToken parses and validates a JWT token string
 func ParseAndVerifyToken(tokenStr, secret string) (*Claims, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return nil, err
 	}
 	token, err := jwt.ParseWithClaims(tokenStr, &Claims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -124,8 +189,9 @@ type SessionClaims struct {
 
 // GenerateSessionToken creates a signed store session JWT (4h TTL)
 func GenerateSessionToken(userID, storeID, sessionID, userType, secret string, ttl time.Duration) (string, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return "", err
 	}
 	now := time.Now()
 	role := "CUSTOMER"
@@ -155,8 +221,9 @@ func GenerateSessionToken(userID, storeID, sessionID, userType, secret string, t
 
 // ParseAndVerifySessionToken validates a store session JWT
 func ParseAndVerifySessionToken(tokenStr, secret string) (*SessionClaims, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return nil, err
 	}
 	token, err := jwt.ParseWithClaims(tokenStr, &SessionClaims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -183,8 +250,9 @@ type ExitClaims struct {
 }
 
 func GenerateExitToken(orderID, userID, storeID, sessionID, secret string, ttl time.Duration) (string, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return "", err
 	}
 	now := time.Now()
 	claims := ExitClaims{
@@ -208,8 +276,9 @@ func GenerateExitToken(orderID, userID, storeID, sessionID, secret string, ttl t
 }
 
 func ParseAndVerifyExitToken(tokenStr, secret string) (*ExitClaims, bool, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return nil, false, err
 	}
 	claims := &ExitClaims{}
 	token, err := jwt.ParseWithClaims(tokenStr, claims, func(token *jwt.Token) (interface{}, error) {
@@ -242,8 +311,9 @@ type DeviceClaims struct {
 }
 
 func GenerateDeviceToken(deviceID, gateID, storeID, secret string, ttl time.Duration) (string, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return "", err
 	}
 	now := time.Now()
 	claims := DeviceClaims{
@@ -267,8 +337,9 @@ func GenerateDeviceToken(deviceID, gateID, storeID, secret string, ttl time.Dura
 }
 
 func ParseAndVerifyDeviceToken(tokenStr, secret string) (*DeviceClaims, error) {
-	if secret == "" {
-		secret = "zippyra-dev-jwt-secret-key-32bytes"
+	secret, err := signingSecret(secret)
+	if err != nil {
+		return nil, err
 	}
 	token, err := jwt.ParseWithClaims(tokenStr, &DeviceClaims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -285,5 +356,3 @@ func ParseAndVerifyDeviceToken(tokenStr, secret string) (*DeviceClaims, error) {
 	}
 	return claims, nil
 }
-
-

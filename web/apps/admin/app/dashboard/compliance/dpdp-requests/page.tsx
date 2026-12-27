@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useStepUp } from "../../../hooks/useStepUp";
+import { adminSession } from "../../../lib/session";
 
 interface DPDPRequest {
   id: string;
@@ -27,11 +28,12 @@ export default function DPDPRequestsPage() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [deletionProgress, setDeletionProgress] = useState<Record<string, DeletionProgress>>({});
 
-  const { isStepUpVerified, openStepUpModal, StepUpModalComponent } = useStepUp();
+  const { openStepUpModal, StepUpModalComponent } = useStepUp();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchRequests = async () => {
     try {
-      const res = await fetch("/v1/compliance/requests");
+      const res = await adminSession.fetch("/v1/compliance/requests");
       if (res.ok) {
         const data = await res.json();
         const list: DPDPRequest[] = data.requests || [];
@@ -63,18 +65,27 @@ export default function DPDPRequestsPage() {
     return () => clearInterval(interval);
   }, [requests]);
 
+  const reportResult = async (res: Response, failure: string) => {
+    if (res.ok) {
+      setActionError(null);
+      fetchRequests();
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    setActionError(`${failure}: ${data?.error?.message || `HTTP ${res.status}`}`);
+  };
+
   const handleStartRequest = async (reqId: string) => {
     try {
-      const res = await fetch(`/v1/compliance/dpdp/requests/${reqId}/review`, {
+      const res = await adminSession.fetch(`/v1/compliance/dpdp/requests/${reqId}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "IN_PROGRESS" }),
       });
-      if (res.ok) {
-        fetchRequests();
-      }
+      await reportResult(res, "Could not start the request");
     } catch (err) {
       console.error("Failed to start request:", err);
+      setActionError("Could not reach the compliance service");
     }
   };
 
@@ -89,16 +100,13 @@ export default function DPDPRequestsPage() {
 
     openStepUpModal(async () => {
       try {
-        const res = await fetch(`/v1/compliance/requests/${selectedDeleteReq.id}/process-deletion`, {
+        const res = await adminSession.fetch(`/v1/compliance/requests/${selectedDeleteReq.id}/process-deletion`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ step_up_verified: true }),
         });
-        if (res.ok) {
-          fetchRequests();
-        }
+        await reportResult(res, "Could not process the deletion");
       } catch (err) {
         console.error("Failed to process deletion:", err);
+        setActionError("Could not reach the compliance service");
       }
     });
   };
@@ -127,6 +135,12 @@ export default function DPDPRequestsPage() {
       </div>
 
       <StepUpModalComponent />
+
+      {actionError && (
+        <div role="alert" className="text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded p-3">
+          {actionError}
+        </div>
+      )}
 
       {/* ConfirmDialog Modal */}
       {showConfirmDialog && (

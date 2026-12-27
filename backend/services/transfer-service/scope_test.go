@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
@@ -77,7 +78,7 @@ func TestCrossChainTransfer_DeniedWhenCallerStoreIDMismatch(t *testing.T) {
 		StoreID:  unauthorizedCallerStoreID,
 		ChainID:  "chain-1",
 	}
-	token, _ := jwt.GenerateToken(claims, "secret", 1)
+	token, _ := jwt.GenerateToken(claims, "secret", time.Hour)
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/transfer/internal/transfers", bytes.NewReader(bodyBytes))
 	req.Header.Set("Authorization", "Bearer "+token)

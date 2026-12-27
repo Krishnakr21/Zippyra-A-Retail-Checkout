@@ -14,10 +14,10 @@ import (
 
 func generateAdminTestToken() string {
 	claims := &jwt.Claims{
-		UserID:   uuid.New().String(),
+		AdminID:  uuid.New().String(),
 		Email:    "admin@zippyra.com",
-		Role:     "ADMIN",
-		UserType: "STAFF",
+		Role:     "SUPER_ADMIN",
+		UserType: "ADMIN",
 	}
 	token, _ := jwt.GenerateToken(claims, "zippyra-dev-jwt-secret-key-32bytes", 30*time.Minute)
 	return token
@@ -78,6 +78,10 @@ func TestDLQ_ReplayAndSoftDiscard(t *testing.T) {
 	routes := SetupRoutes(handler)
 
 	token := generateAdminTestToken()
+	steppedUp, err := jwt.GenerateToken(&jwt.Claims{AdminID: uuid.New().String(), UserType: "ADMIN", Role: "SUPER_ADMIN", StepUpAt: time.Now().Unix()}, "zippyra-dev-jwt-secret-key-32bytes", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// 1. Replay offset 201
 	replayBody, _ := json.Marshal(map[string]interface{}{"offsets": []int64{201}})
@@ -97,16 +101,20 @@ func TestDLQ_ReplayAndSoftDiscard(t *testing.T) {
 		t.Fatalf("Expected 1 replayed message, got %v", replayRes["replayed_count"])
 	}
 
-	// 2. Soft-discard offset 202
+	// 2. Soft-discard offset 202, which needs a fresh step-up
 	discardBody, _ := json.Marshal(map[string]interface{}{"offsets": []int64{202}, "reason": "unrecoverable corruption"})
-	reqDiscard, _ := http.NewRequest("DELETE", "/v1/audit/kafka/dlq-topics/order.completed.dlq/messages", bytes.NewBuffer(discardBody))
-	reqDiscard.Header.Set("Authorization", "Bearer "+token)
-	reqDiscard.Header.Set("Content-Type", "application/json")
-	rrDiscard := httptest.NewRecorder()
-	routes.ServeHTTP(rrDiscard, reqDiscard)
-
-	if rrDiscard.Code != http.StatusOK {
-		t.Fatalf("Expected 200 OK for discard, got %d", rrDiscard.Code)
+	for _, tc := range []struct {
+		token string
+		want  int
+	}{{token, http.StatusForbidden}, {steppedUp, http.StatusOK}} {
+		reqDiscard, _ := http.NewRequest("DELETE", "/v1/audit/kafka/dlq-topics/order.completed.dlq/messages", bytes.NewBuffer(discardBody))
+		reqDiscard.Header.Set("Authorization", "Bearer "+tc.token)
+		reqDiscard.Header.Set("Content-Type", "application/json")
+		rrDiscard := httptest.NewRecorder()
+		routes.ServeHTTP(rrDiscard, reqDiscard)
+		if rrDiscard.Code != tc.want {
+			t.Fatalf("Expected %d for discard, got %d", tc.want, rrDiscard.Code)
+		}
 	}
 
 	// 3. Peek again -> offset 202 should be filtered out

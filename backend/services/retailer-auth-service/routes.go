@@ -2,11 +2,9 @@ package main
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/zippyra/backend/shared/health"
-	"github.com/zippyra/backend/shared/middleware"
 )
 
 func RegisterRoutes(r *mux.Router, staffH *StaffHandler, authH *AuthHandler, shiftH *ShiftHandler, healthChecker func() bool) {
@@ -35,7 +33,7 @@ func RegisterRoutes(r *mux.Router, staffH *StaffHandler, authH *AuthHandler, shi
 	r.HandleFunc("/v1/retailer-auth/staff", staffH.HandleCreateStaff).Methods(http.MethodPost)
 	r.HandleFunc("/v1/retailer-auth/staff", staffH.HandleListStaff).Methods(http.MethodGet)
 	r.HandleFunc("/v1/retailer-auth/staff/{id}", staffH.HandleUpdateStaff).Methods(http.MethodPut)
-	r.HandleFunc("/v1/retailer-auth/staff/{id}", middleware.RequireStepUp(10*time.Minute)(http.HandlerFunc(staffH.HandleDeactivateStaff)).ServeHTTP).Methods(http.MethodDelete)
+	r.HandleFunc("/v1/retailer-auth/staff/{id}", staffH.requireFreshLogin(staffH.HandleDeactivateStaff)).Methods(http.MethodDelete)
 
 	// Shift Endpoints (STAFF / MANAGER)
 	r.HandleFunc("/v1/retailer-auth/shift/start", shiftH.HandleStartShift).Methods(http.MethodPost)

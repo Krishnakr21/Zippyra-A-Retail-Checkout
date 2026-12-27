@@ -23,7 +23,7 @@ func NewPOHandler(repo Repository) *POHandler {
 
 func (h *POHandler) CreatePOHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 
 	var req CreatePORequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

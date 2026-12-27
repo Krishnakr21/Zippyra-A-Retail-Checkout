@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"net/smtp"
 	"os"
 	"strings"
 
+	"github.com/zippyra/backend/shared/devauth"
 	"github.com/zippyra/backend/shared/logger"
 )
 
@@ -36,14 +38,16 @@ func NewGmailEmailSender() *GmailEmailSender {
 }
 
 func (g *GmailEmailSender) SendEmailOTP(ctx context.Context, email, code string) error {
-	// Always log OTP to server console in dev mode for easy testing
-	logger.Info("==================================================")
-	logger.Info("[DEV OTP LOG] Email OTP for %s is >>> %s <<<", email, code)
-	logger.Info("==================================================")
+	devAuth := devauth.Enabled()
+	if devAuth {
+		logger.Info("[DEV OTP LOG] Email OTP for %s is >>> %s <<<", email, code)
+	}
 
 	if g.User == "" || g.AppPassword == "" || g.User == "otp@zippyra.com" {
-		logger.Info("Using placeholder Gmail SMTP credentials. OTP logged above for dev/testing.")
-		return nil
+		if devAuth {
+			return nil // the code is in the log above
+		}
+		return errors.New("email OTP not sent: GMAIL_SMTP_USER and GMAIL_SMTP_APP_PASSWORD are not configured")
 	}
 
 	addr := net.JoinHostPort(g.Host, g.Port)

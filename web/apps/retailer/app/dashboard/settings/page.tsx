@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { errorMessage } from '@zippyra/auth';
+import { LoadError } from '../../components/LoadError';
+import { retailerSession, useSignedInStaff } from '../../lib/session';
 
 export default function StoreSettingsPage() {
+  const { store_id: storeId } = useSignedInStaff();
   const [openingTime, setOpeningTime] = useState('08:00');
   const [closingTime, setClosingTime] = useState('22:00');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
@@ -10,26 +14,41 @@ export default function StoreSettingsPage() {
   const [loadingHours, setLoadingHours] = useState(false);
   const [loadingCapacity, setLoadingCapacity] = useState(false);
   const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    retailerSession
+      .fetch(`/v1/store/${storeId}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+        const store = await res.json();
+        // Times can arrive as 08:00:00. The inputs need 08:00.
+        if (store.opening_time) setOpeningTime(store.opening_time.slice(0, 5));
+        if (store.closing_time) setClosingTime(store.closing_time.slice(0, 5));
+        if (store.timezone) setTimezone(store.timezone);
+      })
+      .catch((err) => setError(`Could not load the current settings: ${err.message}`));
+  }, [storeId]);
+
+  const save = async (setting: 'hours' | 'capacity', values: object) => {
+    const res = await retailerSession.fetch(`/v1/store/self-manage/stores/${storeId}/${setting}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+    });
+    if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+  };
 
   const handleUpdateHours = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoadingHours(true);
     setMsg('');
+    setError('');
     try {
-      const res = await fetch('/api/store/hours', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          store_id: 'store-001',
-          opening_time: openingTime,
-          closing_time: closingTime,
-          timezone,
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to update hours');
+      await save('hours', { opening_time: openingTime, closing_time: closingTime, timezone });
       setMsg('Store operating hours updated successfully.');
     } catch (err: any) {
-      setMsg(err.message || 'Error updating hours');
+      setError(`Could not update the hours: ${err.message}`);
     } finally {
       setLoadingHours(false);
     }
@@ -39,19 +58,12 @@ export default function StoreSettingsPage() {
     e.preventDefault();
     setLoadingCapacity(true);
     setMsg('');
+    setError('');
     try {
-      const res = await fetch('/api/store/capacity', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          store_id: 'store-001',
-          capacity_max: capacityMax,
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to update capacity');
+      await save('capacity', { capacity_max: capacityMax });
       setMsg('Maximum in-store customer capacity updated successfully.');
     } catch (err: any) {
-      setMsg(err.message || 'Error updating capacity');
+      setError(`Could not update the capacity: ${err.message}`);
     } finally {
       setLoadingCapacity(false);
     }
@@ -61,8 +73,10 @@ export default function StoreSettingsPage() {
     <div className="space-y-6 max-w-2xl">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Store Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">Manage operating hours and maximum occupancy capacity for Downtown Superstore</p>
+        <p className="text-sm text-gray-500 mt-1">Manage operating hours and maximum occupancy capacity for your store</p>
       </div>
+
+      <LoadError message={error} />
 
       {msg && (
         <div className="p-4 bg-emerald-50 text-emerald-800 rounded-lg text-sm border border-emerald-200">

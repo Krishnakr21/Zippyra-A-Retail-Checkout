@@ -25,11 +25,13 @@ export interface UpdateStaffPayload {
 
 export function useStaff() {
   const getStaffList = async (storeId: string, role?: string, activeOnly: boolean = true) => {
-    let url = `/api/staff?store_id=${storeId}&active_only=${activeOnly}`;
+    let url = `/api/staff?store_id=${storeId}&active_only=${activeOnly}&include_inactive=${!activeOnly}`;
     if (role && role !== 'ALL') {
       url += `&role=${role}`;
     }
-    return api.get<{ staff: StaffMember[] }>(url);
+    const res = await api.get<{ staff: (StaffMember & { pin_set_at?: string })[] | null }>(url);
+    const staff = (res.staff || []).map((s) => ({ ...s, has_pin_set: s.has_pin_set ?? Boolean(s.pin_set_at) }));
+    return { ...res, staff };
   };
 
   const createStaff = async (payload: CreateStaffPayload) => {

@@ -1,34 +1,47 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { adminSession } from "../lib/session";
 
 export interface StepUpHook {
   isStepUpVerified: boolean;
   stepUpToken: string | null;
-  openStepUpModal: (onSuccess: () => void) => void;
+  openStepUpModal: (onSuccess: (token: string) => void, onCancel?: () => void) => void;
   StepUpModalComponent: React.FC;
 }
 
 export function useStepUp(): StepUpHook {
   const [isOpen, setIsOpen] = useState(false);
-  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isStepUpVerified, setIsStepUpVerified] = useState(false);
   const [stepUpToken, setStepUpToken] = useState<string | null>(null);
-  const [pendingCallback, setPendingCallback] = useState<(() => void) | null>(null);
+  const [pending, setPending] = useState<{ onSuccess: (token: string) => void; onCancel?: () => void } | null>(null);
 
-  const openStepUpModal = (onSuccess: () => void) => {
-    setPendingCallback(() => onSuccess);
+  const openStepUpModal = (onSuccess: (token: string) => void, onCancel?: () => void) => {
+    setPending({ onSuccess, onCancel });
     setError(null);
-    setPassword("");
+    setCode("");
     setIsOpen(true);
+  };
+
+  const cancel = () => {
+    setIsOpen(false);
+    pending?.onCancel?.();
   };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) {
-      setError("Please enter your admin password");
+    if (!/^\d{6}$/.test(code)) {
+      setError("Please enter the 6-digit code from your authenticator app");
+      return;
+    }
+
+    const currentToken = adminSession.token();
+    if (!currentToken) {
+      setError("Your admin session has no access token. Please sign in again.");
       return;
     }
 
@@ -36,22 +49,26 @@ export function useStepUp(): StepUpHook {
     setError(null);
 
     try {
-      if (password === "wrong") {
-        setError("Invalid password. Re-authentication failed.");
-        setIsLoading(false);
+      // The server checks the code and signs the step-up time into a new token.
+      const res = await fetch("/v1/admin-auth/step-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` },
+        body: JSON.stringify({ code }),
+      });
+      if (!res.ok) {
+        setError(await errorMessage(res, "Step-up verification failed"));
         return;
       }
 
+      const { access_token: freshToken } = await res.json();
+      adminSession.setToken(freshToken);
       setIsStepUpVerified(true);
-      setStepUpToken(`stepup_token_${Date.now()}`);
+      setStepUpToken(freshToken);
       setIsOpen(false);
-      setIsLoading(false);
-
-      if (pendingCallback) {
-        pendingCallback();
-      }
+      pending?.onSuccess(freshToken);
     } catch (err: any) {
       setError(err?.message || "Step-up verification failed");
+    } finally {
       setIsLoading(false);
     }
   };
@@ -60,9 +77,7 @@ export function useStepUp(): StepUpHook {
     useEffect(() => {
       if (!isOpen) return;
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-          setIsOpen(false);
-        }
+        if (e.key === "Escape") cancel();
       };
       window.addEventListener("keydown", handleKeyDown);
       return () => window.removeEventListener("keydown", handleKeyDown);
@@ -88,21 +103,24 @@ export function useStepUp(): StepUpHook {
           </div>
 
           <p id="stepup-modal-desc" className="text-sm text-slate-300">
-            This action requires re-verifying your administrator credentials due to DPDP statutory compliance safety policies.
+            This action requires re-verifying your administrator credentials because it cannot be undone or affects many users.
           </p>
 
           <form onSubmit={handleVerify} className="space-y-4">
             <div>
-              <label htmlFor="step-up-password-input" className="block text-xs font-semibold text-slate-400 mb-1">
-                Admin Password
+              <label htmlFor="step-up-code-input" className="block text-xs font-semibold text-slate-400 mb-1">
+                Authenticator Code
               </label>
               <input
-                type="password"
-                id="step-up-password-input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password..."
-                aria-label="Admin Password"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                id="step-up-code-input"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="6-digit code"
+                aria-label="Authenticator Code"
                 className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:border-amber-500"
                 autoFocus
               />
@@ -117,7 +135,7 @@ export function useStepUp(): StepUpHook {
             <div className="flex justify-end space-x-3 pt-2">
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={cancel}
                 aria-label="Cancel Step-Up"
                 className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white rounded-lg transition-colors"
               >

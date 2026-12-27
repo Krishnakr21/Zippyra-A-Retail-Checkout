@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -8,10 +9,19 @@ import (
 	"errors"
 	"io"
 	"os"
+
+	"github.com/zippyra/backend/shared/runenv"
 )
 
-var defaultDevKeyBase64 = "emlwcHlyYS1kZXYtdG90cC1lbmNyeXB0aW9uLWtleTMy" // base64 of "zippyra-dev-totp-encryption-key32"
+// devKey is only for local development: it is published in this repository.
+const devKey = "zippyra-dev-totp-encryption-key32"
 
+// ErrNoPrivateKey is returned when a deployed service has no usable key.
+var ErrNoPrivateKey = errors.New("ENCRYPTION_MASTER_KEY must be a private 32-byte key (openssl rand -base64 32) outside local development")
+
+// GetEncryptionKey returns customKey, ENCRYPTION_MASTER_KEY or
+// ADMIN_TOTP_ENCRYPTION_KEY, whichever is set first. The key is 32 bytes, plain
+// or base64. Only local development may run without one.
 func GetEncryptionKey(customKey string) ([]byte, error) {
 	keyStr := customKey
 	if keyStr == "" {
@@ -20,19 +30,19 @@ func GetEncryptionKey(customKey string) ([]byte, error) {
 	if keyStr == "" {
 		keyStr = os.Getenv("ADMIN_TOTP_ENCRYPTION_KEY")
 	}
-	if keyStr == "" {
-		keyStr = defaultDevKeyBase64
-	}
 
+	fallback := []byte(devKey)[:32]
 	key, err := base64.StdEncoding.DecodeString(keyStr)
 	if err != nil || len(key) != 32 {
-		if len(keyStr) == 32 {
-			return []byte(keyStr), nil
-		}
-		devBytes := []byte("zippyra-dev-totp-encryption-key32")
-		return devBytes[:32], nil
+		key = []byte(keyStr)
 	}
-	return key, nil
+	if len(key) == 32 && !bytes.Equal(key, fallback) {
+		return key, nil
+	}
+	if !runenv.IsLocal() {
+		return nil, ErrNoPrivateKey
+	}
+	return fallback, nil
 }
 
 func Encrypt(data []byte, customKey string) ([]byte, error) {

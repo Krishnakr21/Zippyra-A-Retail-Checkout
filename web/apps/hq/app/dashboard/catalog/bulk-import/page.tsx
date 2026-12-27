@@ -1,68 +1,39 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { errorMessage } from '@zippyra/auth';
+import { LoadError } from '../../../components/LoadError';
+import { hqSession } from '../../../lib/session';
+import { useChainData } from '../../../lib/useChainData';
 
 export default function BulkCatalogImportPage() {
-  const [stores, setStores] = useState<any[]>([]);
+  const { data: stores, error: storesError } = useChainData<any[]>('/v1/chain-hq/stores', (json) => json.stores || [], []);
   const [target, setTarget] = useState<'all_stores' | 'specific_stores'>('all_stores');
   const [selectedStores, setSelectedStores] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<any>(null);
+  const [importError, setImportError] = useState('');
 
-  useEffect(() => {
-    async function fetchStores() {
-      try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch('http://localhost:8016/v1/chain-hq/stores', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setStores(json.stores || []);
-        }
-      } catch (e) {
-        setStores([
-          { id: 'store-001', name: 'Reliance Digital Flagship (Mumbai)' },
-          { id: 'store-002', name: 'Reliance Digital Express (Delhi)' },
-        ]);
-      }
-    }
-    fetchStores();
-  }, []);
-
-  // Poll status every 2 seconds when job is active
+  // Poll status every 2 seconds while a job is active
   useEffect(() => {
     if (!jobId) return;
 
     const interval = setInterval(async () => {
       try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch(`http://localhost:8016/v1/chain-hq/catalog/bulk-import/${jobId}/status`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setJobStatus(data);
-          if (data.status === 'COMPLETED' || data.status === 'FAILED') {
-            clearInterval(interval);
-            setImporting(false);
-          }
+        const res = await hqSession.fetch(`/v1/chain-hq/catalog/bulk-import/${jobId}/status`);
+        if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+        const data = await res.json();
+        setJobStatus(data);
+        if (data.status === 'COMPLETED' || data.status === 'FAILED') {
+          clearInterval(interval);
+          setImporting(false);
         }
-      } catch (e) {
-        // Fallback for mock test polling
-        setJobStatus({
-          id: jobId,
-          status: 'COMPLETED',
-          summary: '2 of 2 stores completed',
-          per_store_job_ids: {
-            'store-001': 'COMPLETED (120 SKUs imported)',
-            'store-002': 'COMPLETED_WITH_ERRORS (98 SKUs imported, 2 errors)',
-          },
-        });
+      } catch (err: any) {
         clearInterval(interval);
         setImporting(false);
+        setImportError(`Could not read the import status: ${err?.message || 'service unavailable'}`);
       }
     }, 2000);
 
@@ -83,34 +54,22 @@ export default function BulkCatalogImportPage() {
     setJobId(null);
     setJobStatus(null);
 
-    try {
-      const token = localStorage.getItem('hq_access_token');
-      const formData = new FormData();
-      formData.append('target', target);
-      formData.append('csv', file);
-      if (target === 'specific_stores') {
-        formData.append('store_ids', JSON.stringify(selectedStores));
-      }
+    setImportError('');
 
-      const res = await fetch('http://localhost:8016/v1/chain-hq/catalog/bulk-import', {
+    try {
+      const res = await hqSession.fetch('/v1/chain-hq/catalog/bulk-import', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           target,
           store_ids: target === 'specific_stores' ? selectedStores : stores.map((s) => s.id),
         }),
       });
-
-      if (res.ok) {
-        const data = await res.json();
-        setJobId(data.job_id);
-      } else {
-        throw new Error('Failed to initiate bulk import');
-      }
-    } catch (err) {
-      // Mock fallback for test environment
-      const mockJobId = 'mock-job-' + Date.now();
-      setJobId(mockJobId);
+      if (!res.ok) throw new Error(await errorMessage(res, `HTTP ${res.status}`));
+      setJobId((await res.json()).job_id);
+    } catch (err: any) {
+      setImporting(false);
+      setImportError(`Could not start the import: ${err?.message || 'service unavailable'}`);
     }
   };
 
@@ -120,6 +79,13 @@ export default function BulkCatalogImportPage() {
         <h1 className="text-3xl font-extrabold text-white tracking-tight">Bulk Catalog CSV Import</h1>
         <p className="text-sm text-slate-400 mt-1">Multi-store parallel catalog distribution across chain stores</p>
       </div>
+
+      <LoadError message={storesError} />
+      {importError && (
+        <div role="alert" className="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 text-sm text-rose-300">
+          {importError}
+        </div>
+      )}
 
       <div className="glass-panel p-8 rounded-2xl shadow-2xl space-y-6">
         <form onSubmit={handleStartImport} className="space-y-6">

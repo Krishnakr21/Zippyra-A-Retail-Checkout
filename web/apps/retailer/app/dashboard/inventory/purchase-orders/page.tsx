@@ -5,19 +5,23 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable, Column, Badge } from '@zippyra/ui';
 import { PurchaseOrder } from '@zippyra/types';
 import { usePurchaseOrders } from '@zippyra/hooks';
+import { LoadError } from '../../../components/LoadError';
+import { useSignedInStaff } from '../../../lib/session';
 
 function PurchaseOrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { store_id: storeId } = useSignedInStaff();
   const { getPurchaseOrders, createPO } = usePurchaseOrders();
   const [pos, setPos] = useState<PurchaseOrder[]>([]);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // New PO Form State
-  const [vendorName, setVendorName] = useState('Acme Supplies');
-  const [barcode, setBarcode] = useState(searchParams?.get('prefillBarcode') || '8901112223334');
+  const [vendorName, setVendorName] = useState('');
+  const [barcode, setBarcode] = useState(searchParams?.get('prefillBarcode') || '');
   const [qty, setQty] = useState(Number(searchParams?.get('prefillQty')) || 50);
 
   useEffect(() => {
@@ -29,9 +33,12 @@ function PurchaseOrdersContent() {
   const loadPOs = () => {
     setLoading(true);
     const status = filterStatus === 'ALL' ? undefined : filterStatus;
-    getPurchaseOrders('store-001', status)
-      .then((res) => setPos(res.items || []))
-      .catch(() => setPos([]))
+    getPurchaseOrders(storeId, status)
+      .then((res) => {
+        setPos(res.items || []);
+        setError('');
+      })
+      .catch((err) => setError(`Could not load the purchase orders: ${err.message}`))
       .finally(() => setLoading(false));
   };
 
@@ -43,7 +50,7 @@ function PurchaseOrdersContent() {
     e.preventDefault();
     try {
       await createPO({
-        store_id: 'store-001',
+        store_id: storeId,
         vendor_name: vendorName,
         line_items: [
           {
@@ -116,6 +123,8 @@ function PurchaseOrdersContent() {
           </button>
         ))}
       </div>
+
+      <LoadError message={error} />
 
       {loading ? (
         <div className="text-center py-12 text-gray-500">Loading purchase orders...</div>

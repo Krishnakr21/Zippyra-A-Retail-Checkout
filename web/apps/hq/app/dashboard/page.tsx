@@ -1,43 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { LoadError } from '../components/LoadError';
+import { useChainData } from '../lib/useChainData';
 
 export default function DashboardOverviewPage() {
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchDashboard() {
-      try {
-        const token = localStorage.getItem('hq_access_token');
-        const res = await fetch('http://localhost:8016/v1/chain-hq/dashboard', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          setData(json);
-        } else {
-          throw new Error('Failed to fetch dashboard');
-        }
-      } catch (err) {
-        // Honest fallback data for test/dev environment
-        setData({
-          total_stores: 12,
-          active_stores: 11,
-          stores_with_low_stock_count: 3,
-          total_low_stock_items: 24,
-          degraded_stores: ['store-009'],
-          total_revenue_paise: 50400000,
-          total_orders: 1700,
-          as_of: new Date().toISOString(),
-        });
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchDashboard();
-  }, []);
+  const { data, loading, error } = useChainData<any>('/v1/chain-hq/dashboard', (json) => json, null);
 
   if (loading) {
     return (
@@ -46,6 +14,8 @@ export default function DashboardOverviewPage() {
       </div>
     );
   }
+
+  if (!data) return <LoadError message={error} />;
 
   const degradedStores = data?.degraded_stores || [];
   const analyticsUnavailable = Boolean(data?.analytics_unavailable);

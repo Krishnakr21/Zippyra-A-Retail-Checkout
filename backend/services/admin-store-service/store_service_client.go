@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/zippyra/backend/shared/jwt"
 )
 
 // StoreServiceClient calls store-service's SYSTEM-JWT-gated internal write endpoints.
@@ -24,11 +26,13 @@ func NewStoreServiceClient(baseURL, jwtSecret string) *StoreServiceClient {
 	}
 }
 
-func (c *StoreServiceClient) systemToken() string {
-	// Mint a minimal SYSTEM JWT for service-to-service calls.
-	// In production this uses the shared jwt.MintSystemToken helper;
-	// here we pass the raw secret header used by the shared middleware.
-	return "system-internal"
+// systemToken mints the short-lived SYSTEM JWT that store-service requires.
+func (c *StoreServiceClient) systemToken() (string, error) {
+	return jwt.GenerateToken(&jwt.Claims{
+		UserID:   "system-admin-store-service",
+		UserType: "SYSTEM",
+		Role:     "SYSTEM",
+	}, c.jwtSecret, 5*time.Minute)
 }
 
 func (c *StoreServiceClient) doJSON(method, path string, body interface{}) (*http.Response, error) {
@@ -43,13 +47,17 @@ func (c *StoreServiceClient) doJSON(method, path string, body interface{}) (*htt
 		bodyReader = bytes.NewReader(nil)
 	}
 
+	token, err := c.systemToken()
+	if err != nil {
+		return nil, fmt.Errorf("system token: %w", err)
+	}
+
 	req, err := http.NewRequest(method, c.baseURL+path, bodyReader)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.systemToken())
-	req.Header.Set("X-Internal-Service", "admin-store-service")
+	req.Header.Set("Authorization", "Bearer "+token)
 
 	return c.httpClient.Do(req)
 }

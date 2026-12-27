@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { errorMessage } from "@zippyra/auth";
+import { hqSession } from "../../lib/session";
 
 export default function HQPrivacyPage() {
   const [requestType, setRequestType] = useState<"ACCESS" | "DELETION">("ACCESS");
@@ -11,11 +13,10 @@ export default function HQPrivacyPage() {
     e.preventDefault();
     setMessage(null);
     try {
-      const res = await fetch("/v1/compliance/requests", {
+      const res = await hqSession.fetch("/v1/compliance/dpdp/requests", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-User-Role": "OWNER",
         },
         body: JSON.stringify({
           request_type: requestType,
@@ -27,10 +28,10 @@ export default function HQPrivacyPage() {
         setMessage(`DPDP ${requestType} request successfully submitted. Statutory SLA: 30 days.`);
         setDetail("");
       } else {
-        setMessage("Submitted request to compliance service. Request under review.");
+        setMessage(await errorMessage(res, "The request could not be submitted."));
       }
     } catch {
-      setMessage("Submitted request to compliance service.");
+      setMessage("Could not reach the compliance service. Please try again.");
     }
   };
 

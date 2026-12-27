@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@zippyra/ui";
+import { hqSession } from "../../../lib/session";
 
 export interface ConnectionDetail {
   id: string;
@@ -60,9 +61,7 @@ export default function ERPConnectionDetailPage({ params }: { params: { id: stri
   const fetchConnection = async () => {
     setLoadingConn(true);
     try {
-      const res = await fetch(`/v1/integration/connections/${connectionId}`, {
-        headers: { "X-User-Role": "OWNER" },
-      });
+      const res = await hqSession.fetch(`/v1/integration/connections/${connectionId}`);
       if (res.ok) {
         const data = await res.json();
         setConn(data);
@@ -81,7 +80,7 @@ export default function ERPConnectionDetailPage({ params }: { params: { id: stri
       if (syncJobStatusFilter) {
         url += `&status=${syncJobStatusFilter}`;
       }
-      const res = await fetch(url, { headers: { "X-User-Role": "OWNER" } });
+      const res = await hqSession.fetch(url);
       if (res.ok) {
         const data = await res.json();
         setSyncJobs(data.jobs || []);
@@ -100,7 +99,7 @@ export default function ERPConnectionDetailPage({ params }: { params: { id: stri
       if (webhookResultFilter) {
         url += `?result=${webhookResultFilter}`;
       }
-      const res = await fetch(url, { headers: { "X-User-Role": "OWNER" } });
+      const res = await hqSession.fetch(url);
       if (res.ok) {
         const data = await res.json();
         setWebhookEvents(data.events || []);
@@ -126,9 +125,8 @@ export default function ERPConnectionDetailPage({ params }: { params: { id: stri
 
   const handleRetryJob = async (jobId: string) => {
     try {
-      const res = await fetch(`/v1/integration/connections/${connectionId}/sync-jobs/${jobId}/retry`, {
+      const res = await hqSession.fetch(`/v1/integration/connections/${connectionId}/sync-jobs/${jobId}/retry`, {
         method: "POST",
-        headers: { "X-User-Role": "OWNER" },
       });
       if (res.ok) {
         fetchSyncJobs();

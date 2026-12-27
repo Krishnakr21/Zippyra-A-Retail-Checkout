@@ -1,18 +1,6 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Retailer Dashboard Staff Management E2E', () => {
-  test.beforeEach(async ({ page }) => {
-    // Mock login session as MANAGER
-    await page.context().addCookies([
-      {
-        name: 'user_role',
-        value: 'MANAGER',
-        domain: 'localhost',
-        path: '/',
-      },
-    ]);
-  });
-
   test('MANAGER can add staff member and see it appear in table', async ({ page }) => {
     // Intercept staff API GET & POST
     let staffRoster = [
@@ -76,7 +64,8 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
     await expect(page.getByText('🔒 OTP Only')).toBeVisible();
   });
 
-  test('deactivating a staff member updates status without full page reload', async ({ page }) => {
+  test('deactivating a staff member asks for a new login code, then updates the status', async ({ page }) => {
+    const token = `header.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.sig`;
     let staffRoster = [
       {
         id: 'staff-e2e-2',
@@ -97,7 +86,9 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
           contentType: 'application/json',
           body: JSON.stringify({ staff: staffRoster }),
         });
-      } else if (route.request().method() === 'DELETE') {
+      } else if (route.request().headers().authorization !== `Bearer ${token}`) {
+        await route.fulfill({ status: 403, json: { error: { code: 'STEP_UP_REQUIRED', message: 'Confirm it is you' } } });
+      } else {
         staffRoster[0].is_active = false;
         await route.fulfill({
           status: 200,
@@ -106,6 +97,13 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
         });
       }
     });
+
+    await page.route('**/v1/retailer-auth/otp/send', (route) => route.fulfill({ json: { status: 'SENT' } }));
+    await page.route('**/v1/retailer-auth/otp/verify', (route) =>
+      route.fulfill({
+        json: { access_token: token, staff: { id: 's1', name: 'E2E Manager', role: 'MANAGER', store_id: 'store-001', chain_id: 'chain-001' } },
+      })
+    );
 
     await page.goto('http://localhost:3010/dashboard/staff');
     await expect(page.getByText('Karan Johar')).toBeVisible();
@@ -119,25 +117,25 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
     // Confirm Deactivation
     await page.getByRole('button', { name: 'Deactivate Staff' }).click();
 
+    // The service wants a fresh login code first
+    await page.getByLabel('Login code').fill('482913');
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(page.getByText('This will immediately log this staff member out everywhere')).toBeHidden();
+
     // Uncheck "Show Active Only" to verify deactivated staff status
     await page.getByLabel('Show Active Only').uncheck();
     await expect(page.getByText('Inactive')).toBeVisible();
   });
 
-  test('non-MANAGER session attempting to navigate to /dashboard/staff is redirected', async ({ page }) => {
-    // Set non-MANAGER cookie (e.g. CASHIER)
-    await page.context().addCookies([
-      {
-        name: 'user_role',
-        value: 'CASHIER',
-        domain: 'localhost',
-        path: '/',
-      },
-    ]);
+  test('staff who are not managers are sent back to the overview', async ({ page }) => {
+    await page.addInitScript(() => {
+      const staff = JSON.parse(localStorage.getItem('retailer_staff') || '{}');
+      localStorage.setItem('retailer_staff', JSON.stringify({ ...staff, role: 'CASHIER' }));
+    });
 
     await page.goto('http://localhost:3010/dashboard/staff');
-
-    // Middleware redirects CASHIER to /dashboard?error=UNAUTHORIZED_ROLE
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole('button', { name: 'Orders' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Staff Management' })).toBeHidden();
   });
 });

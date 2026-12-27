@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/zippyra/backend/shared/audit"
@@ -28,7 +29,15 @@ func (h *AuditHandler) extractClaims(r *http.Request) (*jwt.Claims, error) {
 		return nil, errors.New("missing authorization header")
 	}
 	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
-	return jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
+	claims, err := jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
+	if err != nil {
+		return nil, err
+	}
+	if claims.UserType != "ADMIN" || claims.AdminID == "" {
+		return nil, errors.New("administrator token required")
+	}
+	claims.UserID = claims.AdminID // recorded as the actor of each change
+	return claims, nil
 }
 
 // GET /v1/audit/kafka/dlq-topics
@@ -162,6 +171,10 @@ func (h *AuditHandler) HandleDiscardDLQMessages(w http.ResponseWriter, r *http.R
 	claims, err := h.extractClaims(r)
 	if err != nil {
 		sharedErrors.WriteError(w, http.StatusUnauthorized, sharedErrors.CodeUnauthorized, "Unauthorized", nil)
+		return
+	}
+	if !claims.HasFreshStepUp(jwt.STEP_UP_FRESHNESS_MINUTES * time.Minute) {
+		sharedErrors.WriteError(w, http.StatusForbidden, "STEP_UP_REQUIRED", "Discarding messages requires step-up authentication", nil)
 		return
 	}
 

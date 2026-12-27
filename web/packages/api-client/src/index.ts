@@ -12,13 +12,22 @@ export class ApiError extends Error {
   }
 }
 
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+let send: Fetch = (url, init) => fetch(url, init);
+
+/** Lets an app send every request through its signed-in session. */
+export function setFetch(fn: Fetch) {
+  send = fn;
+}
+
 export async function fetchBFF<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
   };
 
-  const response = await fetch(url, {
+  const response = await send(url, {
     ...options,
     headers,
   });

@@ -60,6 +60,13 @@ spec:
             periodSeconds: 5
             failureThreshold: 12
           envFrom:
+            # Same for every service: APP_ENV and the keys from zippyra/<env>/shared
+            # (JWT_SECRET, ENCRYPTION_MASTER_KEY). See infra/README.md. Pods do not
+            # start until both exist.
+            - configMapRef:
+                name: shared-config
+            - secretRef:
+                name: shared-secrets
             - configMapRef:
                 name: SERVICE_NAME-config
             - secretRef:

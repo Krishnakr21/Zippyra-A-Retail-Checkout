@@ -33,7 +33,7 @@ func NewGRNHandler(repo Repository, inventoryClient InventoryClient, qcClient QC
 
 func (h *GRNHandler) CreateGRNHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.SessionClaims)
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
 
 	var req CreateGRNRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -132,6 +132,19 @@ func (h *GRNHandler) CreateGRNHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(grn)
+}
+
+func (h *GRNHandler) GetGRNHandler(w http.ResponseWriter, r *http.Request) {
+	claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
+
+	grn, err := h.repo.GetGRNByID(r.Context(), mux.Vars(r)["id"])
+	if err != nil || grn == nil || (claims != nil && claims.UserType == "STAFF" && claims.StoreID != grn.StoreID) {
+		errors.WriteError(w, http.StatusNotFound, errors.CodeInvalidRequest, "GRN not found", nil)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(grn)
 }
 
 func (h *GRNHandler) UpdateQCHandler(w http.ResponseWriter, r *http.Request) {

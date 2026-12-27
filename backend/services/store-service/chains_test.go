@@ -7,9 +7,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/zippyra/backend/shared/jwt"
 )
+
+func systemToken(t *testing.T, secret string) string {
+	t.Helper()
+	token, err := jwt.GenerateToken(&jwt.Claims{UserType: "SYSTEM", Role: "SYSTEM"}, secret, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
 
 // ── Internal Admin-Write endpoint tests ──────────────────────────────────────
 
@@ -31,7 +42,7 @@ func TestInternalCreateStore_SystemJWT_Success(t *testing.T) {
 	})
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/store/internal/admin-write/stores", bytes.NewReader(body))
-	req.Header.Set("X-Internal-Service", "admin-store-service")
+	req.Header.Set("Authorization", "Bearer "+systemToken(t, "dev-secret"))
 	w := httptest.NewRecorder()
 	handler.HandleCreateStore(w, req)
 
@@ -72,7 +83,7 @@ func TestInternalUpdateCapacity_SystemJWT_Success(t *testing.T) {
 
 	body, _ := json.Marshal(AdminCapacityUpdateRequest{CapacityMax: 200})
 	req := httptest.NewRequest(http.MethodPut, "/v1/store/internal/admin-write/stores/store-cap-1/capacity", bytes.NewReader(body))
-	req.Header.Set("X-Internal-Service", "admin-store-service")
+	req.Header.Set("Authorization", "Bearer "+systemToken(t, "dev-secret"))
 	req = mux.SetURLVars(req, map[string]string{"id": "store-cap-1"})
 	w := httptest.NewRecorder()
 	handler.HandleUpdateCapacity(w, req)

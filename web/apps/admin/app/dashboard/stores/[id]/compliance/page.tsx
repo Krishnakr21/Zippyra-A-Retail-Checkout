@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { adminSession } from "../../../../lib/session";
 
 interface IRNRecord {
   id: string;
@@ -54,21 +55,21 @@ export default function StoreCompliancePage() {
     setLoading(true);
     try {
       // 1. Fetch IRN records
-      const irnRes = await fetch(`/v1/compliance/irn?store_id=${storeId}`);
+      const irnRes = await adminSession.fetch(`/v1/compliance/irn?store_id=${storeId}`);
       if (irnRes.ok) {
         const data = await irnRes.json();
         setIrnRecords(data.records || []);
       }
 
       // 2. Fetch KYC
-      const kycRes = await fetch(`/v1/compliance/kyc?store_id=${storeId}`);
+      const kycRes = await adminSession.fetch(`/v1/compliance/kyc?store_id=${storeId}`);
       if (kycRes.ok) {
         const data = await kycRes.json();
         setKyc(data);
       }
 
       // 3. Fetch Velocity Alerts
-      const velocityRes = await fetch(`/v1/compliance/velocity-alerts?store_id=${storeId}&resolved=false`);
+      const velocityRes = await adminSession.fetch(`/v1/compliance/velocity-alerts?store_id=${storeId}&resolved=false`);
       if (velocityRes.ok) {
         const data = await velocityRes.json();
         setVelocityAlerts(data.alerts || []);
@@ -86,7 +87,7 @@ export default function StoreCompliancePage() {
 
   const handleRetryIRN = async (orderId: string) => {
     try {
-      const res = await fetch(`/v1/compliance/irn/${orderId}/retry`, { method: "POST" });
+      const res = await adminSession.fetch(`/v1/compliance/irn/${orderId}/retry`, { method: "POST" });
       if (res.ok) {
         setMessage(`Retry triggered for order ${orderId}`);
         fetchComplianceData();
@@ -101,7 +102,7 @@ export default function StoreCompliancePage() {
     setSavingKyc(true);
     setMessage(null);
     try {
-      const res = await fetch(`/v1/compliance/kyc/${storeId}`, {
+      const res = await adminSession.fetch(`/v1/compliance/kyc/${storeId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(kyc),
@@ -120,7 +121,7 @@ export default function StoreCompliancePage() {
 
   const handleResolveAlert = async (alertId: string) => {
     try {
-      const res = await fetch(`/v1/compliance/velocity-alerts/${alertId}/resolve`, { method: "POST" });
+      const res = await adminSession.fetch(`/v1/compliance/velocity-alerts/${alertId}/resolve`, { method: "POST" });
       if (res.ok) {
         setVelocityAlerts((prev) => prev.filter((a) => a.id !== alertId));
       }

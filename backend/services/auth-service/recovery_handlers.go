@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
+	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/logger"
 )
 
@@ -45,21 +47,17 @@ func (r *RecoveryIPRateLimiter) Allow(ip string) bool {
 }
 
 func (h *AuthHandler) HandleSetRecoveryEmail(w http.ResponseWriter, r *http.Request) {
-	userID := r.Header.Get("X-User-ID")
-	if userID == "" {
+	claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
+	if !ok || claims == nil || claims.UserID == "" {
 		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Missing authentication token", nil)
 		return
 	}
+	userID := claims.UserID
 
 	// Step-up lite freshness check (JWT issued within 10 minutes)
-	tokenIssuedAtStr := r.Header.Get("X-Token-Issued-At")
-	if tokenIssuedAtStr != "" {
-		if iatSec, err := time.Parse(time.RFC3339, tokenIssuedAtStr); err == nil {
-			if time.Since(iatSec) > 10*time.Minute {
-				errors.WriteError(w, http.StatusUnauthorized, "FRESH_LOGIN_REQUIRED", "Fresh login required to update recovery email", nil)
-				return
-			}
-		}
+	if claims.IssuedAt == nil || time.Since(claims.IssuedAt.Time) > 10*time.Minute {
+		errors.WriteError(w, http.StatusUnauthorized, "FRESH_LOGIN_REQUIRED", "Fresh login required to update recovery email", nil)
+		return
 	}
 
 	var req SetRecoveryEmailRequest
@@ -87,14 +85,13 @@ func (h *AuthHandler) HandleSetRecoveryEmail(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-
-
 func (h *AuthHandler) HandleConfirmRecoveryEmail(w http.ResponseWriter, r *http.Request) {
-	userID := r.Header.Get("X-User-ID")
-	if userID == "" {
+	claims, ok := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims)
+	if !ok || claims == nil || claims.UserID == "" {
 		errors.WriteError(w, http.StatusUnauthorized, errors.CodeUnauthorized, "Missing authentication token", nil)
 		return
 	}
+	userID := claims.UserID
 
 	var req ConfirmRecoveryEmailRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.OTP) == "" {
