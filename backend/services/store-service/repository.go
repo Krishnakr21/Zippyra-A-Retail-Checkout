@@ -977,7 +977,7 @@ func (p *PostgresRepository) ListStores(ctx context.Context, chainIDFilter, stat
 		return nil, 0, err
 	}
 
-	dataQuery := fmt.Sprintf("SELECT id, chain_id, name, address, city, state, pincode, gstin, status, created_at, updated_at FROM stores %s ORDER BY created_at DESC LIMIT $%d OFFSET $%d", whereClause, idx, idx+1)
+	dataQuery := fmt.Sprintf("SELECT id, chain_id, name, address, city, state, pincode, COALESCE(gstin, ''), capacity_max, status, created_at, updated_at FROM stores %s ORDER BY created_at DESC LIMIT $%d OFFSET $%d", whereClause, idx, idx+1)
 	args = append(args, pageSize, offset)
 
 	rows, err := p.database.QueryContext(ctx, dataQuery, args...)
@@ -989,7 +989,7 @@ func (p *PostgresRepository) ListStores(ctx context.Context, chainIDFilter, stat
 	var result []*Store
 	for rows.Next() {
 		s := &Store{}
-		if err := rows.Scan(&s.ID, &s.ChainID, &s.Name, &s.Address, &s.City, &s.State, &s.Pincode, &s.GSTIN, &s.Status, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.ChainID, &s.Name, &s.Address, &s.City, &s.State, &s.Pincode, &s.GSTIN, &s.CapacityMax, &s.Status, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, 0, err
 		}
 		result = append(result, s)

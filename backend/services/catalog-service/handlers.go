@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zippyra/backend/shared/ctxkeys"
 	"github.com/zippyra/backend/shared/errors"
+	"github.com/zippyra/backend/shared/jwt"
 	"github.com/zippyra/backend/shared/validator"
 )
 
@@ -112,7 +114,7 @@ func (h *CatalogHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if query == "" {
-		products, total, err := h.repo.AdminListProducts(ctx, storeID, page, pageSize)
+		products, total, err := h.repo.AdminListProducts(ctx, storeID, "", page, pageSize)
 		if err != nil {
 			errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to list products", nil)
 			return
@@ -205,10 +207,15 @@ func (h *CatalogHandler) HandleAdminListProducts(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Everyone except administrators stays inside their own chain.
+	if claims, _ := r.Context().Value(ctxkeys.UserClaims).(*jwt.Claims); claims != nil && claims.UserType != "ADMIN" && claims.UserType != "SYSTEM" {
+		chainID = claims.ChainID
+	}
+
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	pageSize, _ := strconv.Atoi(r.URL.Query().Get("page_size"))
 
-	products, total, err := h.repo.AdminListProducts(r.Context(), storeID, page, pageSize)
+	products, total, err := h.repo.AdminListProducts(r.Context(), storeID, chainID, page, pageSize)
 	if err != nil {
 		errors.WriteError(w, http.StatusInternalServerError, errors.CodeInternalError, "Failed to list products", nil)
 		return

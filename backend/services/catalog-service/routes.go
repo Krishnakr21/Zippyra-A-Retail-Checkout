@@ -27,10 +27,16 @@ func SetupRoutes(customerHandler *CatalogHandler, adminHandler *AdminCatalogHand
 	mux.HandleFunc("/v1/catalog/categories", customerHandler.HandleGetCategories)
 	mux.HandleFunc("/v1/catalog/sync", customerHandler.HandleDeltaSync)
 
+	// These need a login, and staff may only name their own store.
+	forStore := func(next http.HandlerFunc) http.HandlerFunc {
+		return middleware.AuthMiddleware(adminHandler.jwtSecret)(middleware.RequireStoreAccess(next)).ServeHTTP
+	}
+	listProducts := forStore(customerHandler.HandleAdminListProducts)
+
 	// Admin Product Routes
 	mux.HandleFunc("/v1/catalog/admin/products", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
-			customerHandler.HandleAdminListProducts(w, r)
+			listProducts(w, r)
 		} else if r.Method == http.MethodPost {
 			adminHandler.HandleCreateProduct(w, r)
 		} else {
@@ -61,8 +67,8 @@ func SetupRoutes(customerHandler *CatalogHandler, adminHandler *AdminCatalogHand
 		adminHandler.HandleGetImportStatus(w, r)
 	})
 
-	mux.HandleFunc("/v1/catalog/admin/hsn-check", customerHandler.HandleAdminHSNCheck)
-	mux.HandleFunc("/v1/catalog/admin/reindex", adminHandler.HandleReindexES)
+	mux.HandleFunc("/v1/catalog/admin/hsn-check", forStore(customerHandler.HandleAdminHSNCheck))
+	mux.HandleFunc("/v1/catalog/admin/reindex", forStore(adminHandler.HandleReindexES))
 
 	// Internal Webhook Routes
 	mux.HandleFunc("/v1/catalog/internal/image-processed", adminHandler.HandleImageProcessedWebhook)

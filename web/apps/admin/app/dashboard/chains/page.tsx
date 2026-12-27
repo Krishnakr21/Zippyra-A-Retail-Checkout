@@ -116,7 +116,7 @@ export default function ChainsPage() {
 
       {error && (
         <div className="dev-banner" style={{ marginBottom: '1rem' }}>
-          ⚠ store-service unavailable — showing offline mock chains
+          ⚠ Could not load chains: {error}
         </div>
       )}
 
@@ -214,9 +214,3 @@ export default function ChainsPage() {
     </div>
   );
 }
-
-const MOCK_CHAINS: Chain[] = [
-  { id: 'chain-001', name: 'Reliance Retail', legal_entity_name: 'Reliance Retail Limited', default_gstin_prefix: '29', status: 'ACTIVE', store_count: 8, created_at: '2025-01-10T00:00:00Z' },
-  { id: 'chain-002', name: 'DMart', legal_entity_name: 'Avenue Supermarts Ltd.', default_gstin_prefix: '27', status: 'ACTIVE', store_count: 5, created_at: '2025-02-15T00:00:00Z' },
-  { id: 'chain-003', name: 'Spencer\'s Retail', legal_entity_name: 'Spencer\'s Retail Limited', default_gstin_prefix: '19', status: 'SUSPENDED', store_count: 1, created_at: '2025-03-01T00:00:00Z' },
-];

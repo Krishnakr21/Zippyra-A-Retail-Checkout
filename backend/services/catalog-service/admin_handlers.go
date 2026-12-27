@@ -63,6 +63,11 @@ func (h *AdminCatalogHandler) HandleCreateProduct(w http.ResponseWriter, r *http
 		return
 	}
 
+	if !h.mayManageStore(r, req.StoreID) {
+		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "You can only change products of your own store", nil)
+		return
+	}
+
 	// Validate Barcode checksum
 	if !validator.ValidateBarcode(req.Barcode) {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeBarcodeInvalid, "Invalid EAN-13 or UPC-A barcode checksum", nil)
@@ -179,6 +184,10 @@ func (h *AdminCatalogHandler) HandleUpdateProduct(w http.ResponseWriter, r *http
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Chain isolation violation: product belongs to another chain", nil)
 		return
 	}
+	if !h.mayManageStore(r, existing.StoreID) {
+		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "You can only change products of your own store", nil)
+		return
+	}
 
 	var req AdminProductUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -278,6 +287,10 @@ func (h *AdminCatalogHandler) HandleDeleteProduct(w http.ResponseWriter, r *http
 		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "Chain isolation violation: product belongs to another chain", nil)
 		return
 	}
+	if !h.mayManageStore(r, existing.StoreID) {
+		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "You can only change products of your own store", nil)
+		return
+	}
 
 	deletedProduct, err := h.repo.SoftDeleteProduct(r.Context(), productID)
 	if err != nil || deletedProduct == nil {
@@ -325,6 +338,10 @@ func (h *AdminCatalogHandler) HandleCSVImport(w http.ResponseWriter, r *http.Req
 	storeID := r.FormValue("store_id")
 	if storeID == "" {
 		errors.WriteError(w, http.StatusBadRequest, errors.CodeInvalidRequest, "store_id parameter is required", nil)
+		return
+	}
+	if !h.mayManageStore(r, storeID) {
+		errors.WriteError(w, http.StatusForbidden, errors.CodeForbidden, "You can only change products of your own store", nil)
 		return
 	}
 
@@ -419,18 +436,31 @@ func (h *AdminCatalogHandler) HandleReindexES(w http.ResponseWriter, r *http.Req
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "REINDEXING_TRIGGERED"})
 }
 
-func (h *AdminCatalogHandler) getChainIDFromContext(r *http.Request) string {
+func (h *AdminCatalogHandler) claims(r *http.Request) *jwt.Claims {
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		if claims := devauth.HeaderClaims(r); claims != nil {
-			return claims.ChainID
-		}
+		return devauth.HeaderClaims(r)
+	}
+	claims, err := jwt.ParseAndVerifyToken(strings.TrimPrefix(authHeader, "Bearer "), h.jwtSecret)
+	if err != nil {
+		return nil
+	}
+	return claims
+}
+
+// mayManageStore keeps staff to the store they work in.
+func (h *AdminCatalogHandler) mayManageStore(r *http.Request, storeID string) bool {
+	claims := h.claims(r)
+	return claims != nil && (claims.UserType != "STAFF" || claims.StoreID == storeID)
+}
+
+func (h *AdminCatalogHandler) getChainIDFromContext(r *http.Request) string {
+	claims := h.claims(r)
+	if claims == nil {
 		return ""
 	}
-	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
-	claims, err := jwt.ParseAndVerifyToken(tokenStr, h.jwtSecret)
-	if err != nil || claims == nil {
-		return ""
+	if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		return claims.ChainID // local development headers
 	}
 	switch claims.UserType {
 	case "ADMIN", "SYSTEM":
