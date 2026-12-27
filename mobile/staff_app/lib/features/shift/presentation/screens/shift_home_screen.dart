@@ -42,7 +42,7 @@ class ShiftHomeScreen extends StatelessWidget {
               builder: (context, state) {
                 final isActive = state is ShiftActive;
                 final durationStr = isActive
-                    ? _formatDuration((state as ShiftActive).elapsed)
+                    ? _formatDuration((state).elapsed)
                     : '00:00:00';
 
                 return Card(

@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:zippyra_core/theme/zippyra_theme.dart';
-import 'package:zippyra_core/widgets/zbutton.dart';
 
 import '../../cart/presentation/bloc/cart_bloc.dart';
 

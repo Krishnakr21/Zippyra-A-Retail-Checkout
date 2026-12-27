@@ -57,3 +57,26 @@ class PaymentDeepLinkReceived extends PaymentEvent {
 }
 
 class PendingPaymentCheckRequested extends PaymentEvent {}
+
+/// Sent when the checkout screen opens, so the bloc starts from a ready state.
+class CheckoutStarted extends PaymentEvent {
+  final int totalPaise;
+  final String selectedMethod;
+
+  const CheckoutStarted({
+    required this.totalPaise,
+    required this.selectedMethod,
+  });
+
+  @override
+  List<Object?> get props => [totalPaise, selectedMethod];
+}
+
+class _PaymentGatewayErrorReceived extends PaymentEvent {
+  final String message;
+
+  const _PaymentGatewayErrorReceived(this.message);
+
+  @override
+  List<Object?> get props => [message];
+}
