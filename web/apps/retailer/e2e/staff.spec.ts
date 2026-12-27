@@ -28,7 +28,7 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
       },
     ];
 
-    await page.route('**/v1/retailer-auth/staff*', async (route) => {
+    await page.route(/\/api\/staff/, async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,
@@ -56,7 +56,7 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
       }
     });
 
-    await page.goto('/dashboard/staff');
+    await page.goto('http://localhost:3010/dashboard/staff');
 
     await expect(page.getByText('Anita Sharma')).toBeVisible();
 
@@ -90,7 +90,7 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
       },
     ];
 
-    await page.route('**/v1/retailer-auth/staff*', async (route) => {
+    await page.route(/\/api\/staff/, async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,
@@ -107,7 +107,7 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
       }
     });
 
-    await page.goto('/dashboard/staff');
+    await page.goto('http://localhost:3010/dashboard/staff');
     await expect(page.getByText('Karan Johar')).toBeVisible();
 
     // Click Deactivate button
@@ -135,7 +135,7 @@ test.describe('Retailer Dashboard Staff Management E2E', () => {
       },
     ]);
 
-    await page.goto('/dashboard/staff');
+    await page.goto('http://localhost:3010/dashboard/staff');
 
     // Middleware redirects CASHIER to /dashboard?error=UNAUTHORIZED_ROLE
     await expect(page).toHaveURL(/\/dashboard/);

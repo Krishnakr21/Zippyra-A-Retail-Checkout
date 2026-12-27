@@ -67,7 +67,7 @@ test.describe('Admin System Platform Ops E2E', () => {
       });
     });
 
-    await page.goto('/dashboard/system');
+    await page.goto('http://localhost:3011/dashboard/system');
 
     // Click inspect topic
     await page.getByText('payment.confirmed.dlq').click();
@@ -99,7 +99,7 @@ test.describe('Admin System Platform Ops E2E', () => {
       });
     });
 
-    await page.goto('/dashboard/system');
+    await page.goto('http://localhost:3011/dashboard/system');
 
     // Switch to Circuit Breaker Tab
     await page.getByText('Circuit Breaker Status').click();

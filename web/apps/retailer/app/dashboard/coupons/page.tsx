@@ -321,7 +321,7 @@ export default function RetailerCouponsPage() {
         {loading ? (
           <div className="p-8 text-center text-slate-500">Loading coupons...</div>
         ) : coupons.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-sm">No coupons found for this store. Click "+ New Store Coupon" to create one.</div>
+          <div className="p-8 text-center text-slate-400 text-sm">No coupons found for this store. Click &quot;+ New Store Coupon&quot; to create one.</div>
         ) : (
           <table className="w-full text-left border-collapse text-sm">
             <thead>

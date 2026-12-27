@@ -126,6 +126,7 @@ export function useStepUp(): StepUpHook {
               <button
                 type="submit"
                 id="step-up-submit-btn"
+                data-testid="step-up-submit-btn"
                 disabled={isLoading}
                 aria-label="Verify and Proceed"
                 className="px-4 py-2 text-xs font-semibold text-slate-900 bg-amber-400 hover:bg-amber-300 rounded-lg transition-colors disabled:opacity-50"

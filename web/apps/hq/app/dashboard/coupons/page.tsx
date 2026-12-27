@@ -355,7 +355,7 @@ export default function ChainCouponsPage() {
         {loading ? (
           <div className="p-8 text-center text-slate-400">Loading chain coupons...</div>
         ) : coupons.length === 0 ? (
-          <div className="p-8 text-center text-slate-500 text-sm">No coupons found for this chain. Click "+ New Chain Coupon" to create one.</div>
+          <div className="p-8 text-center text-slate-500 text-sm">No coupons found for this chain. Click &quot;+ New Chain Coupon&quot; to create one.</div>
         ) : (
           <table className="w-full text-left border-collapse text-sm">
             <thead>
