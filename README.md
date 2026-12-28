@@ -183,6 +183,16 @@ cd backend && go test ./...
 cd web/apps/retailer && pnpm test:e2e
 ```
 
+### Exit scan load test
+
+Measured on 27 December 2026 on an Apple M2 with 8 GB of memory, with PostgreSQL 17 and Redis 7 on the same machine and
+50 clients. The scans went through the exit service over local HTTP, and every scan was saved in the database.
+
+- **10,000+ exit scans per second** with **p95 under 10 ms** (7 runs: 11,996 to 22,443 per second, p95 3.9 to 8.7 ms, no failures)
+- **One exit code scanned 1,000 times at once** opened the gate exactly once, in all 7 runs
+
+The message to the gate hardware was simulated.
+
 ---
 
 ## 🔒 Security & Privacy
@@ -197,7 +207,7 @@ cd web/apps/retailer && pnpm test:e2e
 
 Developed and maintained by **Krishna Kumar**:
 - **GitHub**: [@Krishnakr21](https://github.com/Krishnakr21)
-- **Email**: [romeokanhai@gmail.com](mailto:romeokanhai@gmail.com)
+- **Email**: [krishnakr8201@gmail.com](mailto:krishnakr8201@gmail.com)
 
 ---
 
