@@ -6,6 +6,6 @@
   "types": "index.ts",
   "private": true,
   "dependencies": {
-    "next": "^14.0.0"
+    "next": "^16.5.3"
   }
 }
